@@ -12,6 +12,8 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "python-statemachine>=3.2",
     "django-stubs-ext>=5.2",
+    "anthropic>=2.16",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
