@@ -95,7 +95,6 @@ def test_api_variant_rejects_unknown_effort(settings: Settings) -> None:
 @pytest.mark.parametrize(
     ("builder", "value", "message"),
     [
-        (build_agents, "sdk", "milníku 4"),
         (build_agents, "nonsense", "Neznámá"),
         (build_git_hosting, "gitea", "milníku 5"),
     ],
@@ -125,3 +124,15 @@ def test_run_keeps_its_variant_when_env_changes(eager: None, settings: Settings)
     advance_run.delay(run.id).get(timeout=10)
 
     assert Run.objects.get(pk=run.id).state == "pr_open"
+
+
+def test_sdk_variant_uses_agent_runner_and_sandbox(settings: Settings) -> None:
+    settings.AGENT_RUNNER_URL = "http://runner.invalid"
+    settings.SANDBOX_URL = "http://sandbox.invalid"
+
+    runner, workspace = build_agents("sdk")
+
+    assert isinstance(runner, CompositeRunner)
+    assert isinstance(workspace, SandboxClient)
+    ctx = RunContext(run_id=1, ticket=TICKET, attempt=1)
+    assert runner.run(AgentRole.REVIEWER, ctx).usage.total_tokens == 0

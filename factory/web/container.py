@@ -24,20 +24,21 @@ from core.runs import SystemClock
 from core.workspace import FakeWorkspace, Workspace
 from runners.api_runner import AnthropicSender, ApiAgentRunner, Effort
 from runners.sandbox_client import SandboxClient
+from runners.sdk_runner import AgentSdkRunner
 from runners.tools import ToolExecutor
 from web.repositories import DjangoRunRepository
 
-LOCK_TIMEOUT_SECONDS = 900
+LOCK_TIMEOUT_SECONDS = 1200  # longer than the slowest agent call (AGENT_RUNNER_TIMEOUT_SECONDS)
 SANDBOX_TIMEOUT_SECONDS = 180  # longer than the sandbox's own 120 s command limit
+AGENT_RUNNER_TIMEOUT_SECONDS = 900  # one whole SDK agent run (many turns)
 
-# Roles with a real agent in variant A; Reviewer and Validator stay fake until M5.
+# Roles with a real agent in variants A and B; Reviewer and Validator stay fake until M5.
 API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER)
 
-# Variants that can run right now (fake = scripted, api = variant A).
-AVAILABLE_RUNNERS = ("fake", "api")
+# Variants that can run right now (fake = scripted, api = variant A, sdk = variant B).
+AVAILABLE_RUNNERS = ("fake", "api", "sdk")
 
 _PLANNED = {
-    ("AGENT_RUNNER", "sdk"): "milníku 4",
     ("GIT_HOSTING", "gitea"): "milníku 5",
 }
 
@@ -83,14 +84,27 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
     """The agent runner and the workspace it works in always come as a pair."""
     if name == "fake":
         return FakeAgentRunner(), FakeWorkspace()
-    if name == "api":
+    if name in ("api", "sdk"):
         sandbox = build_sandbox_client()
-        api = build_api_runner(sandbox)
+        real: AgentRunner = build_api_runner(sandbox) if name == "api" else build_sdk_runner()
         # Stand-ins for roles without a real agent yet must not add made-up usage to real runs.
         stand_in = FakeAgentRunner(usage=Usage())
-        runner = CompositeRunner({role: api for role in API_ROLES}, default=stand_in)
+        runner = CompositeRunner({role: real for role in API_ROLES}, default=stand_in)
         return runner, sandbox
     raise _not_yet("AGENT_RUNNER", name)
+
+
+def build_sdk_runner() -> AgentSdkRunner:
+    """Variant B: the SDK agent lives in agent-runner, which holds its own API key."""
+    http = httpx.Client(base_url=settings.AGENT_RUNNER_URL, timeout=AGENT_RUNNER_TIMEOUT_SECONDS)
+    return AgentSdkRunner(
+        http,
+        prompts_dir=Path(settings.PROMPTS_DIR),
+        model=settings.ANTHROPIC_MODEL,
+        effort=_effort(settings.ANTHROPIC_EFFORT),
+        max_turns=settings.AGENT_MAX_TURNS,
+        max_budget_usd=settings.RUN_LIMITS.max_cost_usd,
+    )
 
 
 def build_git_hosting(name: str) -> GitHosting:

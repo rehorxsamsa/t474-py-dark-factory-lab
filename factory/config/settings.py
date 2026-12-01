@@ -99,3 +99,6 @@ ANTHROPIC_FALLBACKS = env_bool("ANTHROPIC_FALLBACKS", default=True)
 AGENT_MAX_TURNS = env_int("AGENT_MAX_TURNS", 30)
 SANDBOX_URL = env_str("SANDBOX_URL", "http://agent-sandbox:8000")
 PROMPTS_DIR = env_str("PROMPTS_DIR", "/prompts")
+
+# --- Variant B: Claude Agent SDK in agent-runner (AGENT_RUNNER=sdk) ---
+AGENT_RUNNER_URL = env_str("AGENT_RUNNER_URL", "http://agent-runner:8000")

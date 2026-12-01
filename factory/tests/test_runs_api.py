@@ -109,7 +109,7 @@ def test_replay_without_variant_uses_configured_one(client: Client) -> None:
     assert body["agent_runner"] == "fake"
 
 
-@pytest.mark.parametrize("runner", ["nonsense", "sdk"])
+@pytest.mark.parametrize("runner", ["nonsense", "SDK"])
 def test_replay_rejects_unknown_or_unavailable_variant(client: Client, runner: str) -> None:
     ticket = make_ticket()
 
@@ -117,3 +117,12 @@ def test_replay_rejects_unknown_or_unavailable_variant(client: Client, runner: s
 
     assert response.status_code == 422
     assert not Run.objects.filter(ticket=ticket).exists()
+
+
+def test_replay_with_variant_b(client: Client) -> None:
+    ticket = make_ticket()
+
+    response = client.post(f"/api/tickets/{ticket.pk}/runs?runner=sdk")
+
+    assert response.status_code == 201
+    assert response.json()["agent_runner"] == "sdk"
