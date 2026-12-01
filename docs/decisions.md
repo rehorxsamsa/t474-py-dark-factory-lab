@@ -25,3 +25,22 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D17 | Ruff a české texty | Pravidla `RUF001`–`RUF003` (nejednoznačné znaky) jsou vypnutá | Česká typografie záměrně používá pomlčky „–“ a uvozovky „“ |
 | D18 | Verze image | `postgres:16`, `redis:7` a `gitea/gitea:1` jsou pinované na major verzi, `uv` na 0.13.10, Python na `3.13-slim` | Rovnováha mezi reprodukovatelností a bezpečnostními záplatami |
 | D19 | Odpovědi Django Ninja | Návratové hodnoty přes `ninja.Status(...)`, ne tuple | Ninja 1.8 tuple označuje jako zastaralé |
+
+## 2026-12-01 – milník 2
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D20 | Výchozí `AGENT_RUNNER` | `fake` (skriptovaní agenti bez modelu), dokud nejsou varianty A a B. Hodnoty `api` a `sdk` zatím skončí srozumitelnou chybou „bude k dispozici od milníku 3/4“ | Továrna jde předvést bez API klíče a testy nikdy nevolají model |
+| D21 | Výchozí `GIT_HOSTING` | `fake` (PR jen v paměti), `gitea` přijde v M5 spolu s Integrátorem a `GiteaHosting` | Zadání řadí Integrátora do M5, v M2 stačí protokol |
+| D22 | Integrátor | V M2 ho nedělá LLM, ale deterministický kód orchestrátoru: po úspěšném holdoutu vytvoří větev `factory/run-{id}` a otevře PR přes `GitHosting`. Selhání Git hostingu vede na eskalaci | Nejjednodušší řešení, pro git a API volání není model potřeba |
+| D23 | Stav ticketu | Ticket vznikne ve stavu `new` (FR1). Hned po uložení se spustí běh, takže API vrátí stav `triage`. Stav ticketu zrcadlí stav jeho **posledního** běhu | Plně autonomní továrna nečeká na ruční start |
+| D24 | Kdy se počítá neúspěšný pokus | Neočekávaný výsledek agenta, výjimka runneru, chybějící červený test (FR4) i patch měnící testy (FR5). Po 3 pokusech v jednom kroku následuje eskalace. Úspěšný přechod čítač vynuluje | „Každý krok max. 3 pokusy“ |
+| D25 | Kola review a holdouty | Recenzent smí vrátit práci 3×, čtvrté vrácení eskaluje. Holdout smí selhat 2×, třetí selhání eskaluje (stejný limit jako pokusy) | Zadání: „vrácení, max. 3 kola“, pro holdouty limit neuvádí |
+| D26 | Kontrola rozpočtu | Tokeny, cena a čas se kontrolují před každým krokem a hned po volání agenta. Když volání limit překročí, jeho výsledek se zahodí a běh eskaluje | PR nesmí vzniknout z běhu, který už limit přečerpal |
+| D27 | Chráněné testy | Za test se považuje cokoli v adresáři `tests/`, `test_*.py`, `*_test.py` a `conftest.py` | Programátor nesmí měnit žádné testy, ani nový červený test od Reproduktora |
+| D28 | Jeden krok = jedna Celery úloha | `advance_run` drží zámek běhu v Redisu (`factory:run-lock:{db}:{run}`, 15 min) a po kroku naplánuje další, dokud je co dělat. Start běhu se zařadí až po commitu transakce (`on_commit`) | Zadání: „jeden krok = jedna úloha“, Redis jako zámek běhů |
+| D29 | Audit | `Step` je krok orchestrátoru, `AgentCall` (1:1 ke kroku) je volání agenta s promptem, nástroji, výstupem, strukturovaným výsledkem, tokeny, cenou a dobou. Kroky bez agenta (merge člověkem) `AgentCall` nemají | FR9. V M3 může jeden krok obsahovat víc LLM požadavků, souhrn ale zůstane na kroku |
+| D30 | Replay | `POST /api/tickets/{id}/runs` (a tlačítko v dashboardu) založí nový běh, jen když ticket nemá rozpracovaný běh. Jinak vrátí 409 | FR10 bez souběžných běhů jednoho ticketu |
+| D31 | Demo tickety | Příkaz `seed_demo_tickets` je idempotentní (podle názvu) a spouští se při každém startu služby `factory`. Tickety vzniknou ve stavu `new` a běh se nespustí | Akceptační kritérium „seed dat proběhne automaticky“. Demo se spouští ručně tlačítkem |
+| D32 | `django-stubs-ext` | Runtime závislost, `monkeypatch()` v settings | `ModelForm[Ticket]` kvůli `mypy --strict` musí fungovat i za běhu |
+| D33 | Fake runner a demo tickety | `FakeAgentRunner` v kontejneru vždy uspěje, takže i demo ticket 4 (prompt injection) skončí v `pr_open`. Scénáře 2–5 jsou ověřené testy se skriptovanými výsledky. Skutečné odmítnutí přinese Triage s modelem v M3 | Fake runner nemá stav mezi Celery úlohami a nerozumí textu ticketu |
