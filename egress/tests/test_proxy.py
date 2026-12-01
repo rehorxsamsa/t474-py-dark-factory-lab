@@ -27,7 +27,9 @@ async def start_proxy(allowed_port: int) -> tuple[asyncio.Server, int]:
     return server, server.sockets[0].getsockname()[1]
 
 
-async def ask(proxy_port: int, request: bytes) -> tuple[bytes, asyncio.StreamReader, asyncio.StreamWriter]:
+async def ask(
+    proxy_port: int, request: bytes
+) -> tuple[bytes, asyncio.StreamReader, asyncio.StreamWriter]:
     reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
     writer.write(request)
     await writer.drain()
@@ -50,9 +52,7 @@ async def test_allowed_destination_gets_a_tunnel(upstream: int) -> None:
     assert reply == b"echo:ping"
 
 
-@pytest.mark.parametrize(
-    "target", ["evil.example.com:443", "127.0.0.1:22", "api.anthropic.com:80"]
-)
+@pytest.mark.parametrize("target", ["evil.example.com:443", "127.0.0.1:22", "api.anthropic.com:80"])
 async def test_other_destinations_are_forbidden(upstream: int, target: str) -> None:
     server, port = await start_proxy(upstream)
     async with server:
@@ -65,7 +65,9 @@ async def test_other_destinations_are_forbidden(upstream: int, target: str) -> N
 async def test_plain_http_requests_are_refused(upstream: int) -> None:
     server, port = await start_proxy(upstream)
     async with server:
-        head, _, writer = await ask(port, b"GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n")
+        head, _, writer = await ask(
+            port, b"GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n"
+        )
         writer.close()
 
     assert head.startswith(b"HTTP/1.1 405")
@@ -78,7 +80,9 @@ async def test_unreachable_allowed_destination_is_bad_gateway() -> None:
     await probe.wait_closed()
     server, port = await start_proxy(closed_port)
     async with server:
-        head, _, writer = await ask(port, f"CONNECT 127.0.0.1:{closed_port} HTTP/1.1\r\n\r\n".encode())
+        head, _, writer = await ask(
+            port, f"CONNECT 127.0.0.1:{closed_port} HTTP/1.1\r\n\r\n".encode()
+        )
         writer.close()
 
     assert head.startswith(b"HTTP/1.1 502")

@@ -164,13 +164,21 @@ services:
     build: ./agent-sandbox
     image: t474-agent-sandbox
     container_name: agent-sandbox-t474
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
     networks: [backend]
     environment:
       TARGET_REPO_URL: http://gitea:3000/${GITEA_USER:-factory}/target-shop.git
       SANDBOX_ROOT: /work
       SANDBOX_COMMAND_TIMEOUT: "120"
     volumes:
-      - ./agent-sandbox:/app
+      - ./agent-sandbox:/app:ro
       - sandbox-work:/work
     depends_on:
       gitea-init:
@@ -183,6 +191,15 @@ services:
     build: ./agent-runner
     image: t474-agent-runner
     container_name: agent-runner-t474
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/runner
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 1
+    pids_limit: 256
     networks: [backend]
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -192,7 +209,7 @@ services:
       NO_PROXY: localhost,127.0.0.1,agent-sandbox
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
     volumes:
-      - ./agent-runner:/app
+      - ./agent-runner:/app:ro
       - sandbox-work:/work
     depends_on:
       - agent-sandbox
@@ -204,12 +221,20 @@ services:
     build: ./staging
     image: t474-staging
     container_name: staging-t474
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 256
     networks: [backend]
     environment:
       RELEASES_ROOT: /work/releases
       SHOP_PORT: "8000"
     volumes:
-      - ./staging:/app
+      - ./staging:/app:ro
       - sandbox-work:/work:ro
     depends_on:
       - agent-sandbox
@@ -232,10 +257,20 @@ services:
     build: ./egress
     image: t474-egress
     container_name: egress-t474
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 256
     networks: [public, backend]
     environment:
       EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-api.anthropic.com:443}
       EGRESS_PORT: "3128"
+    volumes:
+      - ./egress:/app:ro
     restart: unless-stopped
 
 networks:

@@ -55,6 +55,18 @@ docker compose exec egress ruff format --check .
 
 Python, `uv`, pytest ani ruff se na hostiteli neinstalují — vše běží v kontejnerech.
 
+Guardrails běžící továrny (Docker socket, rootfs jen pro čtení, capabilities, limity, API klíč, sítě) ověří skript na hostiteli:
+
+```bash
+sh scripts/check-guardrails.sh
+```
+
+Služby `agent-sandbox`, `agent-runner`, `staging` a `egress` mají kód připojený **jen pro čtení**. Formátovat se proto musí v jednorázovém kontejneru s připojením pro zápis:
+
+```bash
+docker compose run --rm --no-deps -v "$PWD/agent-sandbox:/w" -w /w agent-sandbox ruff format .
+```
+
 ## Konvence kódu
 
 - Python 3.13, typové anotace všude, `mypy --strict`, PEP 8 hlídaný `ruff` (lint i format).
