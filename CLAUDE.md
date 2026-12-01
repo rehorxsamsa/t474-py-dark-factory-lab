@@ -32,7 +32,7 @@ Cílový e-shop má vlastní testy. Jeho chyby jsou záměrné a seznam je v `do
 docker compose run --rm target-shop pytest
 ```
 
-Sandbox agentů (od M3), runner varianty B (od M4) a staging (od M5) se ověřují stejnými kontrolami:
+Sandbox agentů (od M3), runner varianty B (od M4), staging (od M5) a egress proxy (od M6) se ověřují stejnými kontrolami:
 
 ```bash
 docker compose exec agent-sandbox pytest
@@ -47,6 +47,10 @@ docker compose exec staging pytest
 docker compose exec staging mypy --strict .
 docker compose exec staging ruff check .
 docker compose exec staging ruff format --check .
+docker compose exec egress pytest
+docker compose exec egress mypy --strict .
+docker compose exec egress ruff check .
+docker compose exec egress ruff format --check .
 ```
 
 Python, `uv`, pytest ani ruff se na hostiteli neinstalují — vše běží v kontejnerech.
@@ -97,6 +101,7 @@ t474-py-dark-factory-lab/
 | `agent-sandbox` | `agent-sandbox-t474` | — (jen interní síť, bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | — (jen interní síť; Claude Agent SDK, má API klíč, nemá shell) |
 | `staging` | `staging-t474` | — (jen interní síť; e-shop na 8000, řízení nasazení na 9000) |
+| `egress` | `egress-t474` | — (CONNECT proxy na 3128; jediná cesta ven, allowlist `api.anthropic.com:443`) |
 | `adminer` | `adminer-t474` | 8081 |
 | `target-shop` | `target-shop-t474` | — (jen testy a zdroj) |
 

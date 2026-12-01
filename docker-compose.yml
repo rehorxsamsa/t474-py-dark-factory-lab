@@ -32,12 +32,16 @@ x-factory-env: &factory-env
   GITEA_URL: http://gitea:3000
   GITEA_USER: ${GITEA_USER:-factory}
   GITEA_PASSWORD: ${GITEA_PASSWORD:-factory-demo-pass}
+  # Model API jen přes egress proxy; interní služby (http://) proxy nepoužívají.
+  HTTPS_PROXY: http://egress:3128
+  NO_PROXY: localhost,127.0.0.1,agent-sandbox,agent-runner,staging,gitea,db,redis,egress
 
 services:
   factory:
     build: ./factory
     image: t474-factory
     container_name: factory-t474
+    networks: [public, backend]
     environment:
       <<: *factory-env
       RUN_MIGRATIONS: "1"
@@ -58,6 +62,7 @@ services:
     build: ./factory
     image: t474-factory
     container_name: worker-t474
+    networks: [backend]
     command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
     environment: *factory-env
     volumes:
@@ -74,6 +79,7 @@ services:
   db:
     image: postgres:16
     container_name: db-t474
+    networks: [backend]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-factory}
       POSTGRES_USER: ${POSTGRES_USER:-factory}
@@ -90,6 +96,7 @@ services:
   redis:
     image: redis:7
     container_name: redis-t474
+    networks: [backend]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -100,6 +107,7 @@ services:
   gitea:
     image: gitea/gitea:1
     container_name: gitea-t474
+    networks: [public, backend]
     environment:
       USER_UID: "1000"
       USER_GID: "1000"
@@ -125,6 +133,7 @@ services:
   gitea-init:
     image: gitea/gitea:1
     container_name: gitea-init-t474
+    networks: [backend]
     user: "1000:1000"
     entrypoint: ["/bin/sh", "/init/gitea-init.sh"]
     environment:
@@ -144,16 +153,18 @@ services:
     build: ./target-shop
     image: t474-target-shop
     container_name: target-shop-t474
+    networks: [backend]
     volumes:
       - ./target-shop:/app
     restart: unless-stopped
 
   # Varianta A: pracovní kopie repa pro každý běh a allowlist nástrojů podle role.
-  # Záměrně bez API klíče a bez přístupu k holdout/ (kontejnery a sítě zpřísní M6).
+  # Záměrně bez API klíče, bez přístupu k holdout/ a bez přístupu ven (síť backend).
   agent-sandbox:
     build: ./agent-sandbox
     image: t474-agent-sandbox
     container_name: agent-sandbox-t474
+    networks: [backend]
     environment:
       TARGET_REPO_URL: http://gitea:3000/${GITEA_USER:-factory}/target-shop.git
       SANDBOX_ROOT: /work
@@ -172,10 +183,14 @@ services:
     build: ./agent-runner
     image: t474-agent-runner
     container_name: agent-runner-t474
+    networks: [backend]
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SANDBOX_URL: http://agent-sandbox:8000
       SANDBOX_ROOT: /work
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1,agent-sandbox
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
     volumes:
       - ./agent-runner:/app
       - sandbox-work:/work
@@ -189,6 +204,7 @@ services:
     build: ./staging
     image: t474-staging
     container_name: staging-t474
+    networks: [backend]
     environment:
       RELEASES_ROOT: /work/releases
       SHOP_PORT: "8000"
@@ -202,6 +218,7 @@ services:
   adminer:
     image: adminer
     container_name: adminer-t474
+    networks: [public, backend]
     environment:
       ADMINER_DEFAULT_SERVER: db
     ports:
@@ -209,6 +226,24 @@ services:
     depends_on:
       - db
     restart: unless-stopped
+
+  # Jediná cesta ven: CONNECT proxy s allowlistem (výchozí jen api.anthropic.com:443).
+  egress:
+    build: ./egress
+    image: t474-egress
+    container_name: egress-t474
+    networks: [public, backend]
+    environment:
+      EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-api.anthropic.com:443}
+      EGRESS_PORT: "3128"
+    restart: unless-stopped
+
+networks:
+  # Služby, které musí být vidět z hostitele (porty 8080, 3000, 8081), a egress proxy.
+  public:
+  # Interní síť bez přístupu ven; agenti, sandbox a staging jsou jen tady.
+  backend:
+    internal: true
 
 volumes:
   db-data:
