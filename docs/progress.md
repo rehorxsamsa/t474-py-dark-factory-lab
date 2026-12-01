@@ -5,8 +5,8 @@
 | 1. Kostra | ✅ hotovo (2026-12-01) |
 | 2. Orchestrátor | ✅ hotovo (2026-12-01) |
 | 3. Varianta A (`ApiAgentRunner` + `agent-sandbox`) | ✅ hotovo (2026-12-01) |
-| 4. Varianta B (`AgentSdkRunner` + `agent-runner`) | ⏳ další na řadě |
-| 5. Recenzent, Validátor + holdout, Integrátor | — |
+| 4. Varianta B (`AgentSdkRunner` + `agent-runner`) | ✅ hotovo (2026-12-01) |
+| 5. Recenzent, Validátor + holdout, Integrátor | ⏳ další na řadě |
 | 6. Guardrails | — |
 | 7. Dashboard, metriky, replay, tutoriál | — |
 
@@ -183,3 +183,64 @@
 - **Pracovní kopie se nemažou.** Zůstávají ve volume `sandbox-work` (endpoint `DELETE` existuje, automatický úklid zatím ne).
 - **Ostatní demo tickety:** běh #5 skončil v `pr_open` s falešným Recenzentem a Validátorem. Demo tickety 2 a 3 (smyčka review, holdout) se dají plně ověřit až v M5.
 - **Neúspěšný běh #4** (eskalace kvůli neplatnému klíči 401) zůstává v databázi jako záznam. Nic nestál.
+
+## Milník 4 – varianta B: `AgentSdkRunner` + `agent-runner` (2026-12-01)
+
+### Hotovo
+- **`agent-runner`** (FastAPI `POST /run` nad `claude-agent-sdk` 0.2.189 s přibaleným Claude Code 2.1.332, bez Node.js, uživatel bez root práv):
+  - agent pracuje ve sdílené pracovní kopii
+  - vestavěné nástroje podle role
+  - pytest, ruff a mypy jako MCP nástroje spouštěné v sandboxu
+  - hook `PreToolUse` s politikou cest
+  - strukturovaný výstup
+- **`AgentSdkRunner`** v továrně, zapnutý přes `AGENT_RUNNER=sdk`. Prompty, zadání a schéma výstupu sdílí s variantou A.
+- **Varianta uložená u běhu** (`Run.agent_runner`), replay s volbou varianty (`?runner=api|sdk`, výběr v dashboardu), varianta vidět v seznamu i detailu běhu.
+- **Prompty** nezávislé na sadě nástrojů.
+
+### Ověření (vše v Dockeru)
+| Příkaz | Výsledek |
+| --- | --- |
+| `docker compose exec factory pytest` / `mypy --strict .` / `ruff check .` / `ruff format --check .` | 171 passed, vše čisté (68 souborů) |
+| `docker compose exec agent-sandbox …` (stejné 4 kontroly) | 31 passed, vše čisté |
+| `docker compose exec agent-runner …` (stejné 4 kontroly) | 35 passed, vše čisté |
+| `docker compose run --rm target-shop pytest` | 17 passed |
+| čistý klon bez `.env` | všech 9 běžících služeb, health OK za 138 s (včetně buildu image) |
+
+### Živé srovnání A/B – demo ticket 1 (`claude-opus-5-5`, effort `medium`, stejné prompty)
+| | Varianta A – vlastní smyčka (běh #9) | Varianta B – Agent SDK (běh #8) |
+| --- | --- | --- |
+| Výsledek | `pr_open`, každý krok na 1. pokus | `pr_open`, každý krok na 1. pokus |
+| Oprava | `return subtotal * percent / 100` (přepsán celý soubor) | stejný řádek přes `Edit` (cílená náhrada) |
+| Reprodukční test | `tests/test_discount_without_vat.py` | `tests/test_discount_from_net.py` |
+| Celková doba běhu | 59 s | 52 s |
+| Tokeny (vstup + výstup) | 56 850 | 79 828 |
+| Cena | **$0,177** | **$0,210** |
+| Triage | 19 062 + 1 629 tok, $0,067, 16,7 s | 24 222 + 1 608 tok, $0,073, 15,2 s |
+| Reproduktor | 16 991 + 1 316 tok, $0,059, 16,9 s | 31 410 + 1 367 tok, $0,081, 13,8 s |
+| Programátor | 16 615 + 1 237 tok, $0,052, 15,1 s | 20 473 + 748 tok, $0,055, 8,3 s |
+
+**Závěry:**
+- **Výsledek je stejný.** Obě varianty našly stejnou chybu a opravily ji stejně.
+- **Cena:** varianta B je asi o 19 % dražší, protože harness SDK posílá víc kontextu (o 40 % víc tokenů).
+- **Rychlost:** B je o 12 % rychlejší díky cíleným úpravám přes `Edit`. Programátor v B vypsal o 40 % méně výstupních tokenů.
+- **Co je pro koho:** A je průhledná a levnější výuková smyčka, B je hotový framework s menším množstvím vlastního kódu.
+
+**Celkem za živé ověření M4: $0,39.**
+
+### Zbývá (další milníky)
+- **M5:**
+  - skutečný Recenzent a Validátor s holdout scénáři
+  - `GiteaHosting` (push větve z pracovní kopie, PR)
+  - služba `staging`
+  - ověření demo ticketů 2 a 3
+- **M6:**
+  - zpřísnění kontejnerů a egress (runner smí jen na API modelu)
+  - kill switch
+  - úklid pracovních kopií
+  - okamžitá eskalace při chybě 401 nebo 403
+- **M7:** dashboard s grafy porovnání A/B.
+
+### Známé problémy a poznámky
+- **Odhadovaná cena:** cena varianty B je odhad SDK (`total_cost_usd`), u varianty A ji počítáme z ceníku. Obě vycházejí z `usage` API.
+- **Uložené relace:** `agent-runner` si ukládá relace Claude Code do `~/.claude` uvnitř kontejneru. Po restartu kontejneru zmizí a továrna je nepotřebuje.
+- **Sdílené volume:** sandbox i runner do něj zapisují jako UID 1000. Izolaci sítě a souborového systému řeší až M6.

@@ -62,3 +62,17 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D44 | Role bez skutečného agenta | Recenzent a Validátor jsou ve variantě A do M5 falešní (`CompositeRunner`) a nepřičítají žádnou spotřebu | Zadání je řadí do M5. Fiktivní tokeny by zkreslily cenu za opravu (opraveno commitem `fix(m3)`) |
 | D45 | Zapnutí varianty A | Výchozí hodnota zůstává `AGENT_RUNNER=fake`. Varianta A se zapíná v `.env` (`AGENT_RUNNER=api`) a vyžaduje `ANTHROPIC_API_KEY` | Továrna jde spustit i bez klíče a testy nikdy nevolají API |
 | D46 | Dočasné zapnutí pro ověření | Při živém ověření jsem variantu A zapínal jen přes proměnnou prostředí (`AGENT_RUNNER=api docker compose up -d factory worker`). Uživatelův `.env` jsem neměnil | `.env` patří uživateli |
+
+## 2026-12-01 – milník 4
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D47 | Kde pracuje agent varianty B | `agent-runner` sdílí volume `sandbox-work` se sandboxem a agent běží s `cwd=/work/run-{id}`. Kopii zakládá sandbox a fakta pro orchestrátor (červený test, změněné soubory, zelená sada) dál zjišťuje sandbox | FR4 a FR5 platí v obou variantách stejně. Srovnání A/B se liší jen tím, kdo řídí smyčku |
+| D48 | Shell ve variantě B | `Bash` je zakázaný. pytest, ruff a mypy dostane agent jako MCP nástroje (`mcp__factory__run_*`), které kód spustí v `agent-sandbox` | `agent-runner` drží API klíč. Testovací kód, který píše model, by si ho přes `Bash` mohl přečíst |
+| D49 | Omezení nástrojů SDK | Vestavěné nástroje podle role (`tools`), `allowed_tools`, `disallowed_tools`, `permission_mode="dontAsk"`, `setting_sources=[]` a k tomu hook `PreToolUse` s vlastní politikou cest (stejná pravidla jako sandbox) | Dokumentace syntaxi pravidel pro cesty a `Bash` popisuje jen částečně. Hook je druhá, nezávisle testovaná pojistka |
+| D50 | Prompty | Prompty rolí jsou společné pro A i B a nejmenují konkrétní nástroje. Runner B připojí krátkou poznámku o svých nástrojích | Férové srovnání. A popisuje nástroje v jejich definicích |
+| D51 | Varianta u běhu | `Run.agent_runner` (fake / api / sdk) se uloží při startu a každý další krok i merge se řídí jím, ne aktuálním `.env`. Replay umí zvolit variantu (`?runner=`, výběr v dashboardu) | Bez toho by A/B srovnání nešlo spustit vedle sebe a změna `.env` by přepnula rozběhnuté běhy |
+| D52 | Odmítnutí modelem ve variantě B | Server-side fallback (`fallbacks`) se ve variantě B nepoužívá, SDK ho jako volbu nemá. Odmítnutí skončí jako neúspěšný pokus | Nejjednodušší. Ve variantě A fallback zůstává |
+| D53 | Cena ve variantě B | Použije se `total_cost_usd` ze SDK (jeho odhad na straně klienta), tokeny ze `usage` včetně cache. Na volání se nastaví `max_budget_usd` = `RUN_MAX_COST_USD` a orchestrátor dál hlídá rozpočet celého běhu | SDK počítá cenu sám. Dvojí pojistka proti přečerpání |
+| D54 | Timeouty | Volání `agent-runner` 900 s, zámek běhu 1200 s (dřív 900 s) | Zámek nesmí vypršet uprostřed nejpomalejšího kroku |
+| D55 | Ruční oprava dat | Běhům #4–#7 (z M3, varianta A) jsem v lokální databázi doplnil `agent_runner='api'`. Nová migrace jim dala výchozí `fake` | Týká se jen lokálních dat kvůli srovnání v `progress.md`, ne kódu |

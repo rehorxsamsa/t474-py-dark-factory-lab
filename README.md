@@ -8,7 +8,7 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Stav práce: [`docs/progress.md`](docs/progress.md)
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
-> **Stav:** hotové milníky 1–3. S `AGENT_RUNNER=api` opravují chybu skuteční agenti nad Claude (Triage, Reproduktor, Programátor), Recenzent a Validátor jsou zatím skriptovaní (do milníku 5). Výchozí `AGENT_RUNNER=fake` běží bez API klíče. Podrobnosti a výsledky živého ověření jsou v [`docs/progress.md`](docs/progress.md).
+> **Stav:** hotové milníky 1–4. Chybu opravují skuteční agenti nad Claude (Triage, Reproduktor, Programátor) dvěma způsoby: varianta A (`AGENT_RUNNER=api`, vlastní smyčka nad Messages API) a varianta B (`AGENT_RUNNER=sdk`, Claude Agent SDK). Recenzent a Validátor jsou zatím skriptovaní (do milníku 5). Výchozí `AGENT_RUNNER=fake` běží bez API klíče. Výsledky živého ověření a srovnání A/B jsou v [`docs/progress.md`](docs/progress.md).
 
 ## Spuštění
 
@@ -50,18 +50,18 @@ Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor 
 - **Ochrana testů:** patch, který mění testy, se vrátí k přepracování.
 - **Audit:** každé volání agenta se uloží (prompt, nástroje, výstup, tokeny, cena, doba) a je vidět v detailu běhu.
 
-## Skuteční agenti (varianta A)
+## Skuteční agenti (varianty A a B)
 
 Do `.env` doplň klíč a přepni runner:
 
 ```bash
 ANTHROPIC_API_KEY=sk-ant-…   # jen v .env, nikdy v repu
-AGENT_RUNNER=api
+AGENT_RUNNER=api             # varianta A; sdk = varianta B
 ```
 
 Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`ANTHROPIC_EFFORT`, `AGENT_MAX_TURNS`, `RUN_MAX_COST_USD` …) jsou v `.env.example`.
 
-**Jak to funguje:**
+**Varianta A** (`AGENT_RUNNER=api`):
 - Agenti pracují ve službě `agent-sandbox`: každý běh má vlastní kopii repozitáře e-shopu z Gitea.
 - Agenti nemají shell, jen 6 pojmenovaných nástrojů podle role:
   - Triage jen čte,
@@ -74,6 +74,16 @@ Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`A
 - prompty rolí: `prompts/`
 
 Demo ticket 1 tak projde za ~70 s a ~$0,18.
+
+**Varianta B** (`AGENT_RUNNER=sdk`):
+- Stejné role, prompty i pravidla, ale smyčku řídí Claude Agent SDK ve službě `agent-runner`. Ta má vlastní API klíč.
+- Agent používá vestavěné nástroje `Read`, `Glob`, `Grep`, `Write` a `Edit`. Shell nemá, pytest, ruff a mypy spouští přes sandbox, takže kód psaný modelem nikdy neběží vedle API klíče.
+- Kód je v `agent-runner/runner/`.
+
+**Srovnání A/B:**
+- Stejný ticket spustíš oběma variantami přes výběr varianty u tlačítka **Spustit** v dashboardu, nebo `POST /api/tickets/{id}/runs?runner=api|sdk`.
+- Varianta je uložená u každého běhu.
+- Na demo ticketu 1: A $0,18 / 59 s, B $0,21 / 52 s, obě se stejnou opravou.
 
 ## Ticket přes API
 
@@ -101,6 +111,7 @@ docker compose exec factory ruff check .
 docker compose exec factory ruff format --check .
 docker compose run --rm target-shop pytest     # testy cílového e-shopu
 docker compose exec agent-sandbox pytest       # sandbox agentů (+ mypy --strict, ruff stejně)
+docker compose exec agent-runner pytest        # runner varianty B (+ mypy --strict, ruff stejně)
 ```
 
 ## Služby
@@ -115,6 +126,7 @@ docker compose exec agent-sandbox pytest       # sandbox agentů (+ mypy --stric
 | `gitea-init` | `gitea-init-t474` | jednorázová inicializace uživatele a repozitáře |
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
 | `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |
+| `agent-runner` | `agent-runner-t474` | varianta B: agent nad Claude Agent SDK za interním `POST /run` |
 | `adminer` | `adminer-t474` | správa databáze |
 
 ## Struktura
@@ -126,7 +138,7 @@ gitea/          inicializační skript Gitea
 holdout/        skryté scénáře (od milníku 5)
 prompts/        systémové prompty agentů (Triage, Reproduktor, Programátor)
 agent-sandbox/  varianta A: FastAPI exec API s allowlistem nástrojů
-agent-runner/   varianta B (milník 4)
+agent-runner/   varianta B: Claude Agent SDK + FastAPI obálka, politika nástrojů
 docs/           zadání, průběh, rozhodnutí
 ```
 
