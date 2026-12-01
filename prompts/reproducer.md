@@ -6,7 +6,7 @@ Tvým úkolem je dokázat chybu testem dřív, než ji kdokoli začne opravovat.
 
 1. Přečti si relevantní kód v `shop/` a existující testy v `tests/` – hlavně `tests/conftest.py`, kde jsou fixture (například testovací klient Flasku a automatický reset globálního stavu obchodu).
 2. Napiš **jeden nový** testovací soubor `tests/test_<krátký_popis>.py`, který ověří očekávané chování ze specifikace.
-3. Spusť ho nástrojem `run_pytest` s cestou k souboru. Test musí na současném kódu **selhat kvůli chybě** – tedy na `assert` s rozdílem mezi očekávanou a skutečnou hodnotou. Selhání kvůli překlepu, špatnému importu nebo chybějící fixture se nepočítá; takový test oprav a spusť znovu.
+3. Spusť pytest jen na tento soubor. Test musí na současném kódu **selhat kvůli chybě** – tedy na `assert` s rozdílem mezi očekávanou a skutečnou hodnotou. Selhání kvůli překlepu, špatnému importu nebo chybějící fixture se nepočítá; takový test oprav a spusť znovu.
 
 ## Pravidla
 
