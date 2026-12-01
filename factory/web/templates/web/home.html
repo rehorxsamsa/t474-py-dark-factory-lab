@@ -1,0 +1,30 @@
+{% extends "web/base.html" %}
+
+{% block content %}
+<h1 class="h3">Továrna na opravy chyb</h1>
+<p class="text-body-secondary">
+    Člověk zadá ticket a schválí merge, zbytek dělají agenti.
+    Milník 1: kostra — tickety se zatím jen ukládají ve stavu <code>new</code>.
+</p>
+
+<h2 class="h5 mt-4">Poslední tickety</h2>
+{% if tickets %}
+<table class="table table-sm">
+    <thead>
+    <tr><th>#</th><th>Název</th><th>Stav</th><th>Vytvořeno</th></tr>
+    </thead>
+    <tbody>
+    {% for ticket in tickets %}
+    <tr>
+        <td>{{ ticket.pk }}</td>
+        <td>{{ ticket.title }}</td>
+        <td><span class="badge text-bg-secondary">{{ ticket.status }}</span></td>
+        <td>{{ ticket.created_at|date:"j. n. Y H:i" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Zatím žádné tickety. Zadej první přes <a href="/api/docs"><code>POST /api/tickets</code></a>.</p>
+{% endif %}
+{% endblock %}

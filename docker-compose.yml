@@ -1,0 +1,77 @@
+# Dark Factory Lab (t474) – celá továrna v Dockeru.
+# Výchozí hodnoty jsou vývojové; vlastní hodnoty (hlavně ANTHROPIC_API_KEY) patří do .env.
+
+x-factory-env: &factory-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-insecure-key-change-me}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,factory}
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:-factory}
+  POSTGRES_USER: ${POSTGRES_USER:-factory}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-factory}
+  REDIS_URL: redis://redis:6379/0
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+  AGENT_RUNNER: ${AGENT_RUNNER:-api}
+  GITEA_URL: http://gitea:3000
+  GITEA_USER: ${GITEA_USER:-factory}
+  GITEA_PASSWORD: ${GITEA_PASSWORD:-factory-demo-pass}
+
+services:
+  factory:
+    build: ./factory
+    image: t474-factory
+    container_name: factory-t474
+    environment:
+      <<: *factory-env
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "8080:8000"
+    volumes:
+      - ./factory:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    container_name: db-t474
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-factory}
+      POSTGRES_USER: ${POSTGRES_USER:-factory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-factory}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    container_name: redis-t474
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  adminer:
+    image: adminer
+    container_name: adminer-t474
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "8081:8080"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+volumes:
+  db-data:

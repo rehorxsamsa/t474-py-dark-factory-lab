@@ -1,0 +1,52 @@
+[project]
+name = "dark-factory"
+version = "0.1.0"
+description = "Dark Factory Lab – agentní pipeline ticket → PR (orchestrátor, dashboard, API)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "django>=5.2,<5.3",
+    "django-ninja>=1.8",
+    "pydantic>=2.10",
+    "celery[redis]>=5.5,<6",
+    "redis>=5",
+    "psycopg[binary]>=3.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-django>=4.9",
+    "mypy>=1.15",
+    "django-stubs[compatible-mypy]>=5.2",
+    "celery-types>=0.23",
+    "ruff>=0.11",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["mypy_django_plugin.main", "pydantic.mypy"]
+exclude = ["^\\.venv/"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "DJ", "RUF"]
+# Czech texts intentionally use typographic dashes and quotes.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"*/migrations/*" = ["RUF012", "E501"]

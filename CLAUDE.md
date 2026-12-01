@@ -1,0 +1,83 @@
+# CLAUDE.md
+
+Pokyny pro Claude Code v projektu **t474 – Dark Factory Lab (Python)**: agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovaný pull request.
+
+- **Kompletní zadání:** [`docs/zadani.md`](docs/zadani.md) — při nejasnosti vždy rozhoduje ono.
+- **Architektura:** [`docs/architektura-5-urovni-autonomie-Dan-Shapir.png`](docs/architektura-5-urovni-autonomie-Dan-Shapir.png) — Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent (max. 3 vrácení) → Validátor (holdout na stagingu, při selhání zpět Programátorovi) → Integrátor (PR v Gitea) → Lidská brána → merge do `main`. Překročený limit pokusů, tokenů nebo času kdykoli končí eskalací na člověka, nikdy PR.
+- **Stav práce:** [`docs/progress.md`](docs/progress.md), **rozhodnutí mimo zadání:** [`docs/decisions.md`](docs/decisions.md).
+
+Globální pravidla workspace (`../CLAUDE.md`) platí vždy: komunikace česky, nikdy `git push`, větev `main`, kontejnery `<služba>-t474`, web na portu `8080`, Adminer `8081`, vše spouštět v Dockeru.
+
+## Postup práce
+
+1. Pracuj po milnících ze zadání v uvedeném pořadí. Na začátku milníku napiš krátký plán (soubory, moduly, třídy, testy) a počkej na schválení.
+2. Milník je hotový, až projdou **ověřovací příkazy** (níže).
+3. Po milníku commit ve tvaru `feat(mN): …` (lze rozdělit na více samostatně funkčních commitů), zápis do `docs/progress.md` (co je hotové, co zbývá, známé problémy), pak se zastav a shrň výsledek.
+4. Rozhodnutí, které zadání neřeší: zvol nejjednodušší řešení a zapiš ho do `docs/decisions.md` (datum, kontext, rozhodnutí, důvod).
+5. Rozšíření GitHub (`GitHubHosting`) neřeš, dokud nejsou hotové všechny milníky MVP.
+
+## Ověřovací příkazy
+
+```bash
+docker compose up -d --build
+docker compose exec factory pytest
+docker compose exec factory mypy --strict .
+docker compose exec factory ruff check .
+docker compose exec factory ruff format --check .
+```
+
+Cílový e-shop má vlastní testy. Jeho chyby jsou záměrné a seznam je v `docs/target-bugs.md`, mimo repozitář e-shopu, aby ho agenti neviděli:
+
+```bash
+docker compose run --rm target-shop pytest
+```
+
+Python, `uv`, pytest ani ruff se na hostiteli neinstalují — vše běží v kontejnerech.
+
+## Konvence kódu
+
+- Python 3.13, typové anotace všude, `mypy --strict`, PEP 8 hlídaný `ruff` (lint i format).
+- Závislosti přes `uv` (`pyproject.toml` + `uv.lock`); `uv.lock` se verzuje.
+- Neměnné hodnotové objekty jako `@dataclass(frozen=True, slots=True)`; vstupy a výstupy API a agentů jako Pydantic v2 modely.
+- Doménová logika (`factory/core/`) bez závislosti na Djangu a Celery. Django jen ve views, API routerech, modelech/repozitářích a konfiguraci; Celery jen v tenkých úlohách, které volají doménové služby.
+- Rozhraní jako `typing.Protocol`, závislosti předávat konstruktorem (žádné globální singletony).
+- Testy orchestrátoru (pytest + pytest-django) používají `FakeAgentRunner`; žádné volání skutečného API v testech.
+- Žádné secrets v repu: `.env.example` s prázdnými hodnotami, `.env` v `.gitignore`. `ANTHROPIC_API_KEY` jen v orchestrátoru a runneru, nikdy v promptu.
+- Texty UI, dokumentace a tutoriál česky, identifikátory v kódu anglicky.
+- **Výjimka:** `target-shop/` je záměrně „legacy“ (bez anotací, ceny ve `float`, globální stav) a je vyřazený z mypy/ruff kontroly továrny. Neopravovat jeho chyby ručně — to je práce továrny.
+- `holdout/` se nikdy nepřipojuje do `agent-sandbox` ani `agent-runner`; vidí ho jen Validátor.
+
+## Struktura složek
+
+```
+t474-py-dark-factory-lab/
+├── docker-compose.yml
+├── .env.example
+├── CLAUDE.md
+├── docs/           zadani.md, progress.md, decisions.md, tutorial/, architektura (PNG)
+├── factory/        Django projekt: orchestrátor, dashboard, API (služby factory + worker)
+│   ├── core/       doména bez frameworku (stavový automat, limity, protokoly)
+│   ├── web/        Django app: modely, views, šablony, Ninja API
+│   ├── tasks/      Celery úlohy
+│   └── config/     Django settings, urls, celery app
+├── agent-sandbox/  varianta A: FastAPI exec API s allowlistem
+├── agent-runner/   varianta B: Claude Agent SDK + FastAPI obálka
+├── target-shop/    cílový Flask e-shop s vloženými chybami
+├── holdout/        skryté scénáře (YAML), nepřipojené do sandboxu
+└── prompts/        systémový prompt každé role
+```
+
+## Docker služby
+
+| Služba | Kontejner | Port hostitele |
+| --- | --- | --- |
+| `factory` | `factory-t474` | 8080 |
+| `worker` | `worker-t474` | — |
+| `db` | `db-t474` | — |
+| `redis` | `redis-t474` | — |
+| `gitea` | `gitea-t474` | 3000 |
+| `gitea-init` | `gitea-init-t474` | — (jednorázová inicializace) |
+| `adminer` | `adminer-t474` | 8081 |
+| `target-shop` | `target-shop-t474` | — (jen testy a zdroj) |
+
+Další služby (`agent-sandbox`, `agent-runner`, `ci`, `staging`) přibývají v pozdějších milnících.
