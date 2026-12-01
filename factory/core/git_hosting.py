@@ -1,5 +1,6 @@
 """Git hosting abstraction (Gitea now, GitHub after the MVP)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -18,12 +19,22 @@ class PullRequest:
     branch: str
 
 
+@dataclass(frozen=True, slots=True)
+class FileChange:
+    """One file of the change against the original repository; `content=None` = deleted."""
+
+    path: str
+    content: bytes | None
+
+
 class GitHostingError(Exception):
     pass
 
 
 class GitHosting(Protocol):
-    def create_branch(self, name: str) -> None: ...
+    def publish_branch(self, branch: str, files: Sequence[FileChange], message: str) -> None:
+        """Create `branch` from the default branch with `files` as one commit."""
+        ...
 
     def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest: ...
 
@@ -40,18 +51,20 @@ class OpenedPullRequest:
 
 
 class FakeGitHosting:
-    """In-memory hosting for tests and for the demo before `GiteaHosting` exists."""
+    """In-memory hosting for tests and for the demo without Gitea."""
 
     def __init__(self, *, fail: bool = False, ci: CiStatus = CiStatus.SUCCESS) -> None:
         self._fail = fail
         self._ci = ci
         self.branches: list[str] = []
+        self.published: dict[str, tuple[FileChange, ...]] = {}
         self.pull_requests: list[OpenedPullRequest] = []
         self.merged: list[PullRequest] = []
 
-    def create_branch(self, name: str) -> None:
+    def publish_branch(self, branch: str, files: Sequence[FileChange], message: str) -> None:
         self._maybe_fail()
-        self.branches.append(name)
+        self.branches.append(branch)
+        self.published[branch] = tuple(files)
 
     def open_pull_request(self, branch: str, title: str, body: str) -> PullRequest:
         self._maybe_fail()

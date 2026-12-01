@@ -1,11 +1,13 @@
 """HTTP client of the agent sandbox: executes tools and answers workspace questions."""
 
+import base64
 from collections.abc import Mapping
 from typing import Any
 
 import httpx
 
 from core.agents import AgentRole
+from core.git_hosting import FileChange
 from core.workspace import RedCheck, SuiteResult, WorkspaceError
 from runners.tools import ToolRunResult
 
@@ -63,6 +65,18 @@ class SandboxClient:
     def run_suite(self, run_id: int) -> SuiteResult:
         body = self._request("POST", f"/workspaces/{run_id}/suite")
         return SuiteResult(bool(body["passed"]), _tail(str(body["detail"])))
+
+    def changes(self, run_id: int) -> tuple[FileChange, ...]:
+        files = self._request("GET", f"/workspaces/{run_id}/changes")["files"]
+        return tuple(
+            FileChange(
+                path=str(item["path"]),
+                content=None
+                if item["content_b64"] is None
+                else base64.b64decode(item["content_b64"]),
+            )
+            for item in files
+        )
 
     def release(self, run_id: int, ref: str) -> str:
         """Export a build for staging: `baseline` (original) or `current` (patched)."""

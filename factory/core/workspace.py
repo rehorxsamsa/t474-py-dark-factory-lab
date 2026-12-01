@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from core.git_hosting import FileChange
+
 
 class WorkspaceError(Exception):
     """The workspace could not answer (sandbox down, git failure, …)."""
@@ -46,6 +48,10 @@ class Workspace(Protocol):
         ...
 
     def run_suite(self, run_id: int) -> SuiteResult: ...
+
+    def changes(self, run_id: int) -> tuple[FileChange, ...]:
+        """Every file that differs from the original repository, for the pull request."""
+        ...
 
     def diff(self, run_id: int) -> str:
         """Complete diff against the original repository (new test + fix)."""
@@ -100,6 +106,13 @@ class FakeWorkspace:
     def diff(self, run_id: int) -> str:
         self._maybe_fail()
         return "--- a/shop/pricing.py\n+++ b/shop/pricing.py\n"
+
+    def changes(self, run_id: int) -> tuple[FileChange, ...]:
+        self._maybe_fail()
+        return (
+            FileChange("shop/pricing.py", b"def discount_amount(subtotal, percent): ...\n"),
+            FileChange("tests/test_regression_fake.py", b"def test_bug(): ...\n"),
+        )
 
     def _maybe_fail(self) -> None:
         if self._fail:

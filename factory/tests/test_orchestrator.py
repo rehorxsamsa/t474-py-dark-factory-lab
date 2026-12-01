@@ -9,12 +9,12 @@ import pytest
 
 from core.agents import AgentOutcome, AgentResult, AgentRole, RunContext, Usage
 from core.fake_runner import FakeAgentRunner
-from core.git_hosting import FakeGitHosting
+from core.git_hosting import FakeGitHosting, FileChange
 from core.limits import LimitGuard, RunLimits
 from core.orchestrator import Orchestrator, is_test_path
 from core.run_machine import InvalidTransitionError, RunState
 from core.runs import RunSnapshot
-from core.workspace import FakeWorkspace
+from core.workspace import FakeWorkspace, WorkspaceError
 from tests.support import FakeClock, InMemoryRunRepository
 
 R = AgentRole
@@ -399,3 +399,30 @@ def test_audit_record_keeps_agent_result() -> None:
 )
 def test_is_test_path(path: str, protected: bool) -> None:
     assert is_test_path(path) is protected
+
+
+def test_integrator_publishes_workspace_changes_and_describes_pr() -> None:
+    holdout = result(O.PASSED, summary="Holdout: 9/20 scénářů prošlo; opravené skupiny: sleva.")
+    factory = make_factory({R.VALIDATOR: [holdout]})
+
+    run = factory.run_to_end()
+
+    files = factory.git.published["factory/run-1"]
+    assert [f.path for f in files] == ["shop/pricing.py", "tests/test_regression_fake.py"]
+    body = factory.git.pull_requests[0].body
+    assert "`shop/pricing.py`" in body and "opravené skupiny: sleva" in body
+    assert "Recenzent změnu schválil" in body
+    assert run.pull_request is not None
+
+
+def test_integration_escalates_when_changes_cannot_be_read() -> None:
+    class BrokenAtTheEnd(FakeWorkspace):
+        def changes(self, run_id: int) -> tuple[FileChange, ...]:
+            raise WorkspaceError("sandbox spadl")
+
+    factory = make_factory(workspace=BrokenAtTheEnd())
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.ESCALATED
+    assert "Integrace selhala: sandbox spadl" in run.end_reason

@@ -107,3 +107,10 @@ AGENT_RUNNER_URL = env_str("AGENT_RUNNER_URL", "http://agent-runner:8000")
 HOLDOUT_DIR = env_str("HOLDOUT_DIR", "/holdout")
 STAGING_URL = env_str("STAGING_URL", "http://staging:9000")
 STAGING_SHOP_URL = env_str("STAGING_SHOP_URL", "http://staging:8000")
+
+# --- Integrator: pull requests in Gitea (GIT_HOSTING=gitea) ---
+GITEA_URL = env_str("GITEA_URL", "http://gitea:3000")
+GITEA_PUBLIC_URL = env_str("GITEA_PUBLIC_URL", "http://localhost:3000")  # links in the dashboard
+GITEA_USER = env_str("GITEA_USER", "factory")
+GITEA_PASSWORD = os.environ.get("GITEA_PASSWORD", "")
+GITEA_REPO = env_str("GITEA_REPO", f"{GITEA_USER}/target-shop")

@@ -5,12 +5,13 @@ interpret its result, enforce the rules and limits, move the state machine and
 store an audit record. Retries and escalation are decided here, never by a model.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import PurePosixPath
 
 from core.agents import AgentOutcome, AgentResult, AgentRole, AgentRunner, RunContext
-from core.git_hosting import GitHosting, GitHostingError
+from core.git_hosting import FileChange, GitHosting, GitHostingError
 from core.limits import LimitGuard, RunUsage
 from core.run_machine import InvalidTransitionError, RunEvent, RunState, next_state
 from core.runs import Clock, RunRepository, RunSnapshot, StepRecord
@@ -160,7 +161,7 @@ class Orchestrator:
                 )
 
             case RunState.VALIDATING, AgentOutcome.PASSED:
-                return self._integrate(run)
+                return self._integrate(run, result.summary)
             case RunState.VALIDATING, AgentOutcome.SCENARIO_FAILED:
                 failures = run.holdout_failures + 1
                 updated = replace(run, holdout_failures=failures)
@@ -216,27 +217,37 @@ class Orchestrator:
         note = f"Patch připraven, celá sada testů je zelená ({', '.join(changed)})."
         return _Decision(RunEvent.PATCH_READY, replace(run, diff=diff), note)
 
-    def _integrate(self, run: RunSnapshot) -> _Decision:
+    def _integrate(self, run: RunSnapshot, holdout_summary: str) -> _Decision:
+        """Integrator: publish the change as a branch and open a pull request (FR7)."""
         branch = f"factory/run-{run.id}"
+        title = f"Oprava: {run.ticket.title}"
         try:
-            self._git.create_branch(branch)
+            files = self._workspace.changes(run.id)
+            self._git.publish_branch(branch, files, f"{title} (běh #{run.id})")
             pr = self._git.open_pull_request(
-                branch, f"Oprava: {run.ticket.title}", self._pr_body(run)
+                branch, title, self._pr_body(run, files, holdout_summary)
             )
-        except GitHostingError as exc:
+        except (GitHostingError, WorkspaceError) as exc:
             reason = f"Integrace selhala: {exc}"
             return _Decision(RunEvent.ESCALATE, replace(run, end_reason=reason), reason)
         note = f"Holdout scénáře prošly, otevřen PR #{pr.number}."
         return _Decision(RunEvent.HOLDOUT_PASSED, replace(run, pull_request=pr), note)
 
-    def _pr_body(self, run: RunSnapshot) -> str:
+    def _pr_body(self, run: RunSnapshot, files: Sequence[FileChange], holdout_summary: str) -> str:
         url = self._run_url_template.format(run_id=run.id)
+        changed = "\n".join(
+            f"- `{f.path}`{' (smazán)' if f.content is None else ''}" for f in files
+        )
         return (
+            f"Opravu připravila Dark Factory bez zásahu člověka; merge schvaluje člověk.\n\n"
             f"## Specifikace\n\n{run.spec}\n\n"
-            f"## Testy\n\nReprodukční test: `{run.test_file}` – zelený po opravě.\n"
-            f"Holdout scénáře: 100 % prošlo.\n\n"
-            f"## Spotřeba\n\n{run.tokens} tokenů, {run.cost_usd} USD, "
-            f"kola review: {run.review_rounds}\n\n"
+            f"## Změněné soubory\n\n{changed}\n\n"
+            f"## Testy\n\n"
+            f"- Reprodukční test `{run.test_file}` na původním kódu selhával, po opravě prochází.\n"
+            f"- Celá sada testů je zelená, žádný existující test se nezměnil.\n"
+            f"- Recenzent změnu schválil (kola review: {run.review_rounds}).\n"
+            f"- {holdout_summary or 'Skryté scénáře prošly.'}\n\n"
+            f"## Spotřeba\n\n{run.tokens} tokenů, {run.cost_usd} USD\n\n"
             f"Detail běhu: {url}\n"
         )
 

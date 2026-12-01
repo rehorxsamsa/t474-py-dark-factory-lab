@@ -26,6 +26,7 @@ from core.orchestrator import Orchestrator
 from core.runs import SystemClock
 from core.workspace import FakeWorkspace, Workspace
 from runners.api_runner import AnthropicSender, ApiAgentRunner, Effort
+from runners.gitea import GiteaHosting
 from runners.sandbox_client import SandboxClient
 from runners.sdk_runner import AgentSdkRunner
 from runners.tools import ToolExecutor
@@ -43,15 +44,8 @@ API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER, Agent
 # Variants that can run right now (fake = scripted, api = variant A, sdk = variant B).
 AVAILABLE_RUNNERS = ("fake", "api", "sdk")
 
-_PLANNED = {
-    ("GIT_HOSTING", "gitea"): "milníku 5",
-}
 
-
-def _not_yet(setting: str, value: str) -> ImproperlyConfigured:
-    planned = _PLANNED.get((setting, value))
-    if planned:
-        return ImproperlyConfigured(f"{setting}={value} bude k dispozici od {planned}.")
+def _unknown(setting: str, value: str) -> ImproperlyConfigured:
     return ImproperlyConfigured(f"Neznámá hodnota {setting}={value!r}.")
 
 
@@ -98,7 +92,7 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
         roles[AgentRole.VALIDATOR] = build_validator(sandbox)
         runner = CompositeRunner(roles, default=stand_in)
         return runner, sandbox
-    raise _not_yet("AGENT_RUNNER", name)
+    raise _unknown("AGENT_RUNNER", name)
 
 
 def build_validator(builds: Builds) -> HoldoutValidator:
@@ -142,7 +136,19 @@ def build_sdk_runner() -> AgentSdkRunner:
 def build_git_hosting(name: str) -> GitHosting:
     if name == "fake":
         return FakeGitHosting()
-    raise _not_yet("GIT_HOSTING", name)
+    if name == "gitea":
+        http = httpx.Client(
+            base_url=settings.GITEA_URL.rstrip("/") + "/api/v1",
+            auth=(settings.GITEA_USER, settings.GITEA_PASSWORD),
+            timeout=30,
+        )
+        return GiteaHosting(
+            http,
+            settings.GITEA_REPO,
+            internal_url=settings.GITEA_URL,
+            public_url=settings.GITEA_PUBLIC_URL,
+        )
+    raise _unknown("GIT_HOSTING", name)
 
 
 def build_orchestrator(agent_runner: str | None = None) -> Orchestrator:

@@ -87,3 +87,19 @@ def test_workspace_http_error_raises() -> None:
 
     with pytest.raises(WorkspaceError, match="404"):
         client_for(transport).changed_files(9)
+
+
+def test_changes_are_decoded() -> None:
+    import base64
+
+    payload = {
+        "files": [
+            {"path": "shop/a.py", "content_b64": base64.b64encode(b"x = 1\n").decode()},
+            {"path": "old.py", "content_b64": None},
+        ]
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+
+    changes = client_for(transport).changes(3)
+
+    assert [(c.path, c.content) for c in changes] == [("shop/a.py", b"x = 1\n"), ("old.py", None)]

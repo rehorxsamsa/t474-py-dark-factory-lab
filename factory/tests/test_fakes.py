@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from core.agents import AgentOutcome, AgentResult, AgentRole, RunContext, TicketData, Usage
 from core.fake_runner import FakeAgentRunner
-from core.git_hosting import CiStatus, FakeGitHosting, GitHostingError
+from core.git_hosting import CiStatus, FakeGitHosting, FileChange, GitHostingError
 
 CTX = RunContext(run_id=1, ticket=TicketData("t", "d", "s", "e"), attempt=1)
 
@@ -48,11 +48,13 @@ def test_agent_result_is_validated_and_immutable() -> None:
 def test_fake_git_hosting_records_operations() -> None:
     hosting = FakeGitHosting()
 
-    hosting.create_branch("factory/run-1")
+    files = [FileChange("shop/cart.py", b"x"), FileChange("old.py", None)]
+    hosting.publish_branch("factory/run-1", files, "Oprava")
     pr = hosting.open_pull_request("factory/run-1", "Oprava", "popis")
     hosting.merge(pr)
 
     assert hosting.branches == ["factory/run-1"]
+    assert hosting.published["factory/run-1"][1].content is None
     assert pr.number == 1
     assert hosting.pull_requests[0].title == "Oprava"
     assert hosting.ci_status(pr) is CiStatus.SUCCESS
@@ -61,4 +63,4 @@ def test_fake_git_hosting_records_operations() -> None:
 
 def test_fake_git_hosting_can_fail() -> None:
     with pytest.raises(GitHostingError):
-        FakeGitHosting(fail=True).create_branch("x")
+        FakeGitHosting(fail=True).publish_branch("x", [], "m")

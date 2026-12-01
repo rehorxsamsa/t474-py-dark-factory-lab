@@ -96,7 +96,7 @@ def test_api_variant_rejects_unknown_effort(settings: Settings) -> None:
     ("builder", "value", "message"),
     [
         (build_agents, "nonsense", "Neznámá"),
-        (build_git_hosting, "gitea", "milníku 5"),
+        (build_git_hosting, "github", "Neznámá"),
     ],
 )
 def test_container_rejects_unavailable_adapters(builder: object, value: str, message: str) -> None:
