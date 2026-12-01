@@ -66,6 +66,9 @@ class SandboxClient:
         body = self._request("POST", f"/workspaces/{run_id}/suite")
         return SuiteResult(bool(body["passed"]), _tail(str(body["detail"])))
 
+    def discard(self, run_id: int) -> None:
+        self._request("DELETE", f"/workspaces/{run_id}")
+
     def changes(self, run_id: int) -> tuple[FileChange, ...]:
         files = self._request("GET", f"/workspaces/{run_id}/changes")["files"]
         return tuple(

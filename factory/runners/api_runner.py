@@ -15,7 +15,14 @@ import anthropic
 from anthropic.types.beta import BetaMessage, BetaMessageParam, BetaToolParam
 from pydantic import ValidationError
 
-from core.agents import AgentOutcome, AgentResult, AgentRole, RunContext, Usage
+from core.agents import (
+    AgentConfigurationError,
+    AgentOutcome,
+    AgentResult,
+    AgentRole,
+    RunContext,
+    Usage,
+)
 from runners.pricing import TokenCounts, cost_usd, price_for
 from runners.roles import OUTPUTS, Audit, output_schema, task_message
 from runners.tools import ToolExecutor, tools_for
@@ -62,23 +69,28 @@ class AnthropicSender:
         messages: list[BetaMessageParam],
         schema: dict[str, Any],
     ) -> BetaMessage:
-        return self._client.beta.messages.create(
-            model=self._model,
-            max_tokens=self._max_tokens,
-            # Stable prefix (tools + system) is cached; the top-level breakpoint
-            # moves with the growing conversation, so each turn re-reads the last one.
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            cache_control={"type": "ephemeral"},
-            tools=list(tools),
-            messages=messages,
-            output_config={
-                "effort": self._effort,
-                "format": {"type": "json_schema", "schema": schema},
-            },
-            # On a policy refusal the API retries on a server-chosen fallback model.
-            betas=[FALLBACK_BETA] if self._fallbacks else anthropic.omit,
-            fallbacks="default" if self._fallbacks else anthropic.omit,
-        )
+        try:
+            return self._client.beta.messages.create(
+                model=self._model,
+                max_tokens=self._max_tokens,
+                # Stable prefix (tools + system) is cached; the top-level breakpoint
+                # moves with the growing conversation, so each turn re-reads the last one.
+                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                cache_control={"type": "ephemeral"},
+                tools=list(tools),
+                messages=messages,
+                output_config={
+                    "effort": self._effort,
+                    "format": {"type": "json_schema", "schema": schema},
+                },
+                # On a policy refusal the API retries on a server-chosen fallback model.
+                betas=[FALLBACK_BETA] if self._fallbacks else anthropic.omit,
+                fallbacks="default" if self._fallbacks else anthropic.omit,
+            )
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+            raise AgentConfigurationError(f"API odmítlo klíč ({exc.status_code}).") from exc
+        except anthropic.NotFoundError as exc:
+            raise AgentConfigurationError(f"Model {self._model} není dostupný (404).") from exc
 
 
 class ApiAgentRunner:

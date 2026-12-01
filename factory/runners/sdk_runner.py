@@ -13,7 +13,14 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-from core.agents import AgentOutcome, AgentResult, AgentRole, RunContext, Usage
+from core.agents import (
+    AgentConfigurationError,
+    AgentOutcome,
+    AgentResult,
+    AgentRole,
+    RunContext,
+    Usage,
+)
 from runners.roles import OUTPUTS, Audit, output_schema, task_message
 
 
@@ -70,6 +77,10 @@ class AgentSdkRunner:
             tools=_tools_used(str(body.get("transcript", ""))),
             output=str(body.get("transcript", "")),
         )
+        if body.get("api_error_status") in (401, 403):
+            raise AgentConfigurationError(
+                f"API odmítlo klíč agent-runneru ({body['api_error_status']})."
+            )
         if not body.get("ok"):
             errors = "; ".join(str(e) for e in body.get("errors", [])) or "bez podrobností"
             summary = f"Agent SDK skončil neúspěšně ({body.get('subtype')}): {errors}"

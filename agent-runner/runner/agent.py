@@ -74,6 +74,7 @@ class RunResponse(BaseModel):
     usage: dict[str, int]
     transcript: str
     errors: list[str]
+    api_error_status: int | None = None
 
 
 async def client_query(task: str, options: ClaudeAgentOptions) -> AsyncIterator[Message]:
@@ -182,6 +183,7 @@ async def run_agent(
         usage=usage,
         transcript="\n".join(log),
         errors=[str(error) for error in (result.errors or [])],
+        api_error_status=result.api_error_status,
     )
 
 

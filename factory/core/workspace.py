@@ -53,6 +53,10 @@ class Workspace(Protocol):
         """Every file that differs from the original repository, for the pull request."""
         ...
 
+    def discard(self, run_id: int) -> None:
+        """Delete the working copy and its exported builds (the run needs no agent any more)."""
+        ...
+
     def diff(self, run_id: int) -> str:
         """Complete diff against the original repository (new test + fix)."""
         ...
@@ -76,6 +80,7 @@ class FakeWorkspace:
         self.prepared: set[int] = set()
         self.checkpoints = 0
         self.reverts = 0
+        self.discarded: list[int] = []
 
     def prepare(self, run_id: int) -> None:
         self._maybe_fail()
@@ -113,6 +118,10 @@ class FakeWorkspace:
             FileChange("shop/pricing.py", b"def discount_amount(subtotal, percent): ...\n"),
             FileChange("tests/test_regression_fake.py", b"def test_bug(): ...\n"),
         )
+
+    def discard(self, run_id: int) -> None:
+        self._maybe_fail()
+        self.discarded.append(run_id)
 
     def _maybe_fail(self) -> None:
         if self._fail:

@@ -93,7 +93,10 @@ class Workspaces:
         return True
 
     def delete(self, run_id: int) -> None:
+        """Remove the working copy and every build exported from it."""
         shutil.rmtree(self.path(run_id), ignore_errors=True)
+        for release in (self._root / "releases").glob(f"run-{run_id}-*"):
+            shutil.rmtree(release, ignore_errors=True)
 
     # --- facts for the orchestrator ------------------------------------------------
 

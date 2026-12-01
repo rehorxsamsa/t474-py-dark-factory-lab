@@ -7,7 +7,14 @@ from decimal import Decimal
 
 import pytest
 
-from core.agents import AgentOutcome, AgentResult, AgentRole, RunContext, Usage
+from core.agents import (
+    AgentConfigurationError,
+    AgentOutcome,
+    AgentResult,
+    AgentRole,
+    RunContext,
+    Usage,
+)
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting, FileChange
 from core.limits import LimitGuard, RunLimits
@@ -426,3 +433,45 @@ def test_integration_escalates_when_changes_cannot_be_read() -> None:
 
     assert run.state is RunState.ESCALATED
     assert "Integrace selhala: sandbox spadl" in run.end_reason
+
+
+def test_configuration_error_escalates_without_retries() -> None:
+    class InvalidKey(FakeAgentRunner):
+        def run(self, role: AgentRole, ctx: RunContext) -> AgentResult:
+            self.calls.append((role, ctx))
+            raise AgentConfigurationError("API odmítlo klíč (401).")
+
+    runner = InvalidKey()
+    runs = InMemoryRunRepository()
+    orchestrator = Orchestrator(
+        runs=runs,
+        runner=runner,
+        git=FakeGitHosting(),
+        workspace=FakeWorkspace(),
+        guard=LimitGuard(RunLimits()),
+        clock=FakeClock(),
+    )
+    run = orchestrator.start(ticket_id=1)
+
+    run = orchestrator.advance(run.id)
+
+    assert run.state is RunState.ESCALATED
+    assert len(runner.calls) == 1
+    assert "chyba konfigurace" in run.end_reason and "401" in run.end_reason
+
+
+def test_working_copy_is_discarded_once_no_agent_needs_it() -> None:
+    factory = make_factory()
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.PR_OPEN
+    assert factory.workspace.discarded == [run.id]
+
+
+def test_working_copy_is_discarded_after_rejection_too() -> None:
+    factory = make_factory({R.TRIAGE: [result(O.REJECTED, summary="mimo rozsah")]})
+
+    run = factory.run_to_end()
+
+    assert factory.workspace.discarded == [run.id]

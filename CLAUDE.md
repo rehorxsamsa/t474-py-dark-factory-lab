@@ -61,7 +61,7 @@ Guardrails běžící továrny (Docker socket, rootfs jen pro čtení, capabilit
 sh scripts/check-guardrails.sh
 ```
 
-Služby `agent-sandbox`, `agent-runner`, `staging` a `egress` mají kód připojený **jen pro čtení**. Formátovat se proto musí v jednorázovém kontejneru s připojením pro zápis:
+Služby `agent-sandbox`, `agent-runner`, `staging`, `egress` a `ci` mají kód připojený **jen pro čtení** a bez automatického reloadu – po změně jejich kódu je restartuj (`docker compose restart agent-sandbox`). Formátovat se musí v jednorázovém kontejneru s připojením pro zápis:
 
 ```bash
 docker compose run --rm --no-deps -v "$PWD/agent-sandbox:/w" -w /w agent-sandbox ruff format .

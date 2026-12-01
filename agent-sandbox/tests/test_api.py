@@ -212,3 +212,15 @@ def test_changes_reports_deletion(prepared: TestClient, workspaces: Workspaces) 
     files = prepared.get("/workspaces/1/changes").json()["files"]
 
     assert files == [{"path": "tests/test_basic.py", "content_b64": None}]
+
+
+def test_delete_removes_exported_builds_too(prepared: TestClient) -> None:
+    baseline = Path(prepared.post("/workspaces/1/release", json={"ref": "baseline"}).json()["path"])
+    current = Path(prepared.post("/workspaces/1/release", json={"ref": "current"}).json()["path"])
+    prepared.post("/workspaces/11")  # another run with a similar id stays untouched
+    other = Path(prepared.post("/workspaces/11/release", json={"ref": "current"}).json()["path"])
+
+    prepared.delete("/workspaces/1")
+
+    assert not baseline.exists() and not current.exists()
+    assert other.exists()

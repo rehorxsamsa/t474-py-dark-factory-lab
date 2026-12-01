@@ -91,3 +91,10 @@ class AgentRunner(Protocol):
     """One way of running an agent (fake, Messages API loop, Agent SDK)."""
 
     def run(self, role: AgentRole, ctx: RunContext) -> AgentResult: ...
+
+
+class AgentConfigurationError(Exception):
+    """The agent cannot work at all (invalid API key, missing permission).
+
+    Retrying is pointless, so the orchestrator escalates right away.
+    """

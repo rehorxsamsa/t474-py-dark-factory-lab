@@ -6,11 +6,19 @@ store an audit record. Retries and escalation are decided here, never by a model
 """
 
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import PurePosixPath
 
-from core.agents import AgentOutcome, AgentResult, AgentRole, AgentRunner, RunContext
+from core.agents import (
+    AgentConfigurationError,
+    AgentOutcome,
+    AgentResult,
+    AgentRole,
+    AgentRunner,
+    RunContext,
+)
 from core.git_hosting import FileChange, GitHosting, GitHostingError
 from core.limits import LimitGuard, RunUsage
 from core.run_machine import InvalidTransitionError, RunEvent, RunState, next_state
@@ -85,7 +93,12 @@ class Orchestrator:
             return self._apply(run, decision, None, "orchestrator", started_at, None)
 
         role = STATE_ROLES[run.state]
-        result = self._call_agent(role, run)
+        try:
+            result = self._call_agent(role, run)
+        except AgentConfigurationError as exc:
+            reason = f"Agent nemůže pracovat (chyba konfigurace): {exc}"
+            decision = _Decision(RunEvent.ESCALATE, replace(run, end_reason=reason), reason)
+            return self._apply(run, decision, role, role.value, started_at)
         if self._stop.is_stopped():  # the kill switch fired while the agent was working
             return self._runs.get(run_id)
         spent = replace(
@@ -134,6 +147,8 @@ class Orchestrator:
         try:
             self._workspace.prepare(run.id)
             return self._runner.run(role, ctx)
+        except AgentConfigurationError:
+            raise  # e.g. an invalid API key: no retry will help, escalate right away
         except Exception as exc:  # a crashing agent or workspace is just a failed attempt
             return AgentResult(outcome=AgentOutcome.FAILED, summary=f"{type(exc).__name__}: {exc}")
 
@@ -313,6 +328,10 @@ class Orchestrator:
                 result=result,
             ),
         )
+        if before.state.needs_agent and not run.state.needs_agent:
+            # No agent will touch this run again: free the working copy and its builds.
+            with suppress(WorkspaceError):
+                self._workspace.discard(run.id)
         return run
 
     def _usage(self, run: RunSnapshot, now: datetime) -> RunUsage:

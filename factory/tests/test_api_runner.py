@@ -345,3 +345,37 @@ def test_reviewer_approval() -> None:
     runner, _, _ = make_runner([final(reply)])
 
     assert runner.run(AgentRole.REVIEWER, CTX).outcome is AgentOutcome.APPROVED
+
+
+@pytest.mark.parametrize(
+    ("error_class", "status"),
+    [
+        ("AuthenticationError", 401),
+        ("PermissionDeniedError", 403),
+        ("NotFoundError", 404),
+    ],
+)
+def test_sender_turns_auth_errors_into_configuration_errors(error_class: str, status: int) -> None:
+    import anthropic
+    import httpx
+
+    from core.agents import AgentConfigurationError
+    from runners.api_runner import AnthropicSender
+
+    response = httpx.Response(status, request=httpx.Request("POST", "https://api.anthropic.com"))
+    error = getattr(anthropic, error_class)("odmítnuto", response=response, body=None)
+
+    class Messages:
+        def create(self, **kwargs: Any) -> BetaMessage:
+            raise error
+
+    class Beta:
+        messages = Messages()
+
+    class Client:
+        beta = Beta()
+
+    sender = AnthropicSender(Client(), "claude-opus-5-5", "medium")  # type: ignore[arg-type]
+
+    with pytest.raises(AgentConfigurationError):
+        sender.send(system="s", tools=[], messages=[], schema={})

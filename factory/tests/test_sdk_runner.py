@@ -121,3 +121,17 @@ def test_reproducer_output_maps_test_file() -> None:
 
     assert result.outcome is AgentOutcome.TEST_RED
     assert result.test_file == "tests/test_x.py"
+
+
+def test_rejected_key_in_agent_runner_is_a_configuration_error() -> None:
+    import pytest
+
+    from core.agents import AgentConfigurationError
+
+    reply = body(
+        ok=False, subtype="error_during_execution", structured_output=None, api_error_status=401
+    )
+    runner, _ = make_runner(lambda r: httpx.Response(200, json=reply))
+
+    with pytest.raises(AgentConfigurationError, match="401"):
+        runner.run(AgentRole.TRIAGE, CTX)
