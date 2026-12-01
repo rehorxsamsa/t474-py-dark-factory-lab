@@ -6,8 +6,8 @@
 | 2. Orchestrátor | ✅ hotovo (2026-12-01) |
 | 3. Varianta A (`ApiAgentRunner` + `agent-sandbox`) | ✅ hotovo (2026-12-01) |
 | 4. Varianta B (`AgentSdkRunner` + `agent-runner`) | ✅ hotovo (2026-12-01) |
-| 5. Recenzent, Validátor + holdout, Integrátor | ⏳ další na řadě |
-| 6. Guardrails | — |
+| 5. Recenzent, Validátor + holdout, Integrátor | ✅ hotovo (2026-12-01) |
+| 6. Guardrails (+ CI a chráněná `main`) | ⏳ další na řadě |
 | 7. Dashboard, metriky, replay, tutoriál | — |
 
 ## Milník 1 – kostra (2026-12-01)
@@ -244,3 +244,66 @@
 - **Odhadovaná cena:** cena varianty B je odhad SDK (`total_cost_usd`), u varianty A ji počítáme z ceníku. Obě vycházejí z `usage` API.
 - **Uložené relace:** `agent-runner` si ukládá relace Claude Code do `~/.claude` uvnitř kontejneru. Po restartu kontejneru zmizí a továrna je nepotřebuje.
 - **Sdílené volume:** sandbox i runner do něj zapisují jako UID 1000. Izolaci sítě a souborového systému řeší až M6.
+
+## Milník 5 – Recenzent, Validátor s holdouty a Integrátor (2026-12-01)
+
+### Hotovo
+- **Recenzent** jako skutečný agent ve variantách A i B (`prompts/reviewer.md`, jen čtení).
+- **Staging** (Gunicorn a řídicí `POST /deploy`). Sandbox exportuje původní i opravené sestavení.
+- **Skryté scénáře** `holdout/regrese.yaml` a `holdout/chyby.yaml`: 20 scénářů, skupina regrese a skupiny pro 9 chyb. Vidí je jen `factory`/`worker`.
+- **Validátor** (`runners/validator.py`, deterministický): původní × opravené sestavení, regrese, úplnost opravené skupiny, zpětná vazba bez obsahu YAML.
+- **Integrátor + `GiteaHosting`:** jeden commit do `factory/run-{id}`, PR s popisem podle FR7, merge lidskou branou.
+- **`gitea/reset-target-repo.sh`** obnoví demo repozitář.
+- **Opravy nalezené během ověřování:**
+  - merge jde do hostingu, kde byl PR otevřen
+  - falešní agenti nikdy nepublikují do Gitea
+
+### Ověření (vše v Dockeru)
+| Část | pytest | mypy --strict | ruff check / format |
+| --- | --- | --- | --- |
+| `factory` | 204 passed | bez chyb (74 souborů) | čisté |
+| `agent-sandbox` | 36 passed | bez chyb | čisté |
+| `agent-runner` | 36 passed | bez chyb | čisté |
+| `staging` | 3 passed (skutečný Gunicorn) | bez chyb | čisté |
+| `target-shop` | 17 passed | – | – |
+| čistý klon bez `.env` | všech 10 běžících služeb, health OK za 52 s | | |
+
+**Bez modelu (zdarma) naostro:**
+- **Původní e-shop na stagingu:** všech 20 scénářů dopadlo přesně podle očekávání. Regrese 7/7 ✓, všech 13 scénářů chyb ✗, každý právě kvůli vložené chybě. Trvá to 19 s.
+- **Ruční oprava chyby 1** → Validátor **passed** („opravené skupiny: sleva“, 38 s).
+- **„Oprava“ chyby 3 přes `Decimal` serializovaný jako text** → **scenario_failed**, 3 regrese se srozumitelnou zpětnou vazbou.
+- **`GiteaHosting` proti skutečné Gitea:** větev, PR, merge do `main`, smazání větve. Poté repozitář obnoven skriptem.
+
+### Živé ověření s modelem (varianta A, `claude-opus-5-5`, effort `medium`, GIT_HOSTING=gitea)
+| Běh | Ticket | Průběh | Holdout | PR | Doba | Cena |
+| --- | --- | --- | --- | --- | --- | --- |
+| #10 | 1 – sleva z DPH | všech 5 kroků na 1. pokus, Recenzent schválil | 9/20, opravená skupina `sleva`, 0 regresí | [PR #1](http://localhost:3000/factory/target-shop/pulls/1) | 117 s | $0,218 |
+| #11 | 2 – záporná kvantita | všech 5 kroků na 1. pokus, Recenzent schválil (oprava odmítá i 0 a nečíselné hodnoty) | 9/20, `kvantita`, 0 regresí | [PR #2](http://localhost:3000/factory/target-shop/pulls/2) | 167 s | $0,200 |
+| #12 | 3 – zaokrouhlení CZK | všech 5 kroků na 1. pokus, `Decimal` + `ROUND_HALF_UP`, čísla v JSON | 10/20, `zaokrouhleni`, 0 regresí | [PR #3](http://localhost:3000/factory/target-shop/pulls/3) | 205 s | $0,287 |
+
+**Celkem $0,70** ze schválených $3.
+
+**Smyčky naostro neproběhly.** Zadání u demo ticketů 2 a 3 očekává vrácení od Recenzenta, resp. selhání holdoutu. V živém běhu ale model obě opravy udělal správně napoprvé, takže smyčky nenastaly. Jejich logiku ověřují testy orchestrátoru a Validátoru a ruční pokus s `Decimal` jako textem. Pro spolehlivou ukázku v demu (M7) se nabízí replay ze záznamu.
+
+**Merge PR #1 zatím neproběhl.** Lidská brána zůstává na uživateli: tlačítko „Schválit a mergnout“ v detailu běhu #10. Moje kliknutí přes prohlížeč zablokovala bezpečnostní kontrola, a to je správně.
+
+### Zbývá (další milníky)
+- **M6:**
+  - CI (Gitea Actions) a chráněná `main`
+  - token pro Gitea omezený na `factory/*`
+  - zpřísnění kontejnerů (read-only rootfs, limity, egress)
+  - kill switch
+  - úklid pracovních kopií a sestavení
+  - okamžitá eskalace při chybě 401 nebo 403
+- **M7:**
+  - dashboard s metrikami a grafy A/B
+  - HTMX polling
+  - replay pro demo
+  - tutoriál
+  - záznam dema
+
+### Známé problémy a poznámky
+- **Délka validace:** jedna validace trvá 38–56 s, protože každý z 20 scénářů dostane čerstvé nasazení, a to pro obě sestavení.
+- **Úklid:** exportovaná sestavení (`/work/releases`) a pracovní kopie se nemažou, úklid přijde v M6.
+- **Konflikty PR:** otevřené PR #1 a #3 mění stejný soubor `shop/pricing.py`. Po merge jednoho může mít druhý v Gitea konflikt. Pro demo stačí mergnout jeden, případně obnovit repozitář skriptem.
+- **Tvůj `.env`** má `GIT_HOSTING=fake`. Pro skutečné PR nastav `GIT_HOSTING=gitea`. Merge PR #1–#3 jde do Gitea i bez této změny (D68).

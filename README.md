@@ -8,7 +8,7 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Stav práce: [`docs/progress.md`](docs/progress.md)
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
-> **Stav:** hotové milníky 1–4. Chybu opravují skuteční agenti nad Claude (Triage, Reproduktor, Programátor) dvěma způsoby: varianta A (`AGENT_RUNNER=api`, vlastní smyčka nad Messages API) a varianta B (`AGENT_RUNNER=sdk`, Claude Agent SDK). Recenzent a Validátor jsou zatím skriptovaní (do milníku 5). Výchozí `AGENT_RUNNER=fake` běží bez API klíče. Výsledky živého ověření a srovnání A/B jsou v [`docs/progress.md`](docs/progress.md).
+> **Stav:** hotové milníky 1–5. Ticket projde celou továrnou až do skutečného pull requestu v Gitea: Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude (varianta A `AGENT_RUNNER=api` nebo B `AGENT_RUNNER=sdk`), Validátor spouští skryté scénáře proti stagingu a Integrátor otevře PR. Merge schvaluje člověk. Výchozí `AGENT_RUNNER=fake` běží bez API klíče (a do Gitea nic neposílá). Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
 
 ## Spuštění
 
@@ -49,6 +49,10 @@ Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor 
 - **Test-first:** Programátor se spustí jen po testu, který na původním kódu selhává.
 - **Ochrana testů:** patch, který mění testy, se vrátí k přepracování.
 - **Audit:** každé volání agenta se uloží (prompt, nástroje, výstup, tokeny, cena, doba) a je vidět v detailu běhu.
+- **Recenzent** posoudí diff proti specifikaci a může práci vrátit Programátorovi (max. 3 kola).
+- **Validátor** (kód, ne model) nasadí původní i opravený e-shop na `staging` a spustí skryté scénáře z `holdout/`, které agenti nikdy nevidí. Projde jen bez regresí a s úplně opravenou skupinou.
+- **Integrátor** publikuje změnu jako větev `factory/run-{id}` a otevře PR v Gitea s popisem (specifikace, testy, holdouty, spotřeba, odkaz na běh). Tlačítko **Schválit a mergnout** v detailu běhu PR mergne.
+- Po demu vrátí `sh gitea/reset-target-repo.sh` repozitář e-shopu v Gitea do výchozího stavu se všemi chybami.
 
 ## Skuteční agenti (varianty A a B)
 
@@ -112,6 +116,7 @@ docker compose exec factory ruff format --check .
 docker compose run --rm target-shop pytest     # testy cílového e-shopu
 docker compose exec agent-sandbox pytest       # sandbox agentů (+ mypy --strict, ruff stejně)
 docker compose exec agent-runner pytest        # runner varianty B (+ mypy --strict, ruff stejně)
+docker compose exec staging pytest             # staging (+ mypy --strict, ruff stejně)
 ```
 
 ## Služby
@@ -127,6 +132,7 @@ docker compose exec agent-runner pytest        # runner varianty B (+ mypy --str
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
 | `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | varianta B: agent nad Claude Agent SDK za interním `POST /run` |
+| `staging` | `staging-t474` | sestavený e-shop pod Gunicornem pro skryté scénáře Validátoru |
 | `adminer` | `adminer-t474` | správa databáze |
 
 ## Struktura
@@ -134,8 +140,9 @@ docker compose exec agent-runner pytest        # runner varianty B (+ mypy --str
 ```
 factory/        Django projekt (config/, core/ doména bez frameworku, runners/ agenti nad API, web/, tasks/, tests/)
 target-shop/    cílový Flask e-shop + jeho testy
-gitea/          inicializační skript Gitea
-holdout/        skryté scénáře (od milníku 5)
+gitea/          inicializace Gitea a reset demo repozitáře (reset-target-repo.sh)
+holdout/        skryté scénáře Validátoru (YAML), vidí je jen factory/worker
+staging/        staging: Gunicorn + řídicí API pro nasazení sestavení
 prompts/        systémové prompty agentů (Triage, Reproduktor, Programátor)
 agent-sandbox/  varianta A: FastAPI exec API s allowlistem nástrojů
 agent-runner/   varianta B: Claude Agent SDK + FastAPI obálka, politika nástrojů

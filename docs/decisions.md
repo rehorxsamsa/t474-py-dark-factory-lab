@@ -76,3 +76,24 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D53 | Cena ve variantě B | Použije se `total_cost_usd` ze SDK (jeho odhad na straně klienta), tokeny ze `usage` včetně cache. Na volání se nastaví `max_budget_usd` = `RUN_MAX_COST_USD` a orchestrátor dál hlídá rozpočet celého běhu | SDK počítá cenu sám. Dvojí pojistka proti přečerpání |
 | D54 | Timeouty | Volání `agent-runner` 900 s, zámek běhu 1200 s (dřív 900 s) | Zámek nesmí vypršet uprostřed nejpomalejšího kroku |
 | D55 | Ruční oprava dat | Běhům #4–#7 (z M3, varianta A) jsem v lokální databázi doplnil `agent_runner='api'`. Nová migrace jim dala výchozí `fake` | Týká se jen lokálních dat kvůli srovnání v `progress.md`, ne kódu |
+
+## 2026-12-01 – milník 5
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D56 | Recenzent | Skutečný LLM agent ve variantách A i B, jen čtení. Dostane specifikaci, reprodukční test a diff. Vrací `approved`, nebo `changes_requested` s konkrétní zpětnou vazbou | Posuzuje to, co testy nepoznají: opravu „na míru“ testu, okrajové případy, rozsah |
+| D57 | Validátor | Deterministický kód, ne LLM. Spouští skryté HTTP scénáře (`holdout/*.yaml`) proti stagingu | Zadání mu dává jen HTTP klienta. Výsledek musí být opakovatelný a nesmí stát tokeny |
+| D58 | Kdy holdout projde | Scénáře běží proti původnímu i opravenému sestavení. Projde, když (a) žádný dřív procházející scénář neselhává a (b) každá skupina, kterou oprava zlepšila, prochází celá | „100 % úspěšnost“ ze zadání nejde brát doslova: scénáře ostatních, dosud neopravených chyb musí selhávat. Pravidlo (b) zachytí neúplnou opravu |
+| D59 | Typ čísel ve scénářích | Čísla se porovnávají s tolerancí 1e-6, ale typ musí sedět (423.89 ≠ "423.89") | `Decimal` serializovaný jako text je rozbité API. Ověřeno naostro: taková „oprava“ neprošla (3 regrese) |
+| D60 | Chyba 7 bez scénáře | Hranice dopravy přesně 1000 Kč s DPH nemá skrytý scénář | S cenami v katalogu nejde hranici přesně trefit |
+| D61 | Zpětná vazba z holdoutu | Programátor dostane název scénáře a rozdíl „čekáno × vráceno“, ne YAML | Scénáře zůstávají skryté a oprava se nedá napsat na míru jejich souboru |
+| D62 | Staging | Vlastní služba: Gunicorn s e-shopem (8000) a řídicí `POST /deploy` (9000). Každý scénář dostane čerstvé nasazení. **Caddy vynechán** | Legacy e-shop má globální stav a jinak ho resetovat nejde. Caddy (TLS, reverzní proxy) pro interní validaci nic nepřidává |
+| D63 | Odkud staging bere kód | Sandbox exportuje sestavení do `/work/releases/run-{id}-{baseline\|current}` (sdílený volume, staging ho má jen pro čtení) | Staging nepotřebuje git ani přístup k Gitea. Holdouty nikdy neleží ve sdíleném volume |
+| D64 | Souběh validací | Zámek `factory:staging-lock` v Redisu (900 s). Validace se řadí za sebe | Staging je jen jeden |
+| D65 | Integrátor | Deterministický kód. Změny z pracovní kopie publikuje jedním commitem do `factory/run-{id}` přes Gitea API „change files“ a otevře PR s popisem podle FR7 | Na straně továrny není potřeba git klon ani push. Protokol `GitHosting` dostal `publish_branch` místo `create_branch` |
+| D66 | Přihlášení do Gitea | Ukázkový uživatel `factory`/`factory-demo-pass` (basic auth). Token omezený na `factory/*` přijde v M6 | Nejjednodušší pro M5. Údaje jsou ukázkové a v dokumentaci |
+| D67 | Výchozí `GIT_HOSTING` | Nově `gitea` (compose, `.env.example`). Varianta `fake` ale vždy používá `FakeGitHosting` | Skuteční agenti mají vytvářet skutečné PR. Falešní agenti nesmí do Gitea poslat nesmyslný obsah |
+| D68 | Merge | Git hosting pro merge se řídí PR uloženým u běhu (`fake://` znamená fake, jinak Gitea), ne aktuálním `.env` | Jinak by „merge“ PR z Gitea po změně `.env` jen zapsal stav |
+| D69 | Odkazy na PR | Gitea vrací adresu, na kterou se továrna ptá (`gitea:3000`). `GiteaHosting` ji přepíše na `GITEA_PUBLIC_URL` (`localhost:3000`) | Odkaz v dashboardu musí jít otevřít v prohlížeči |
+| D70 | CI a chráněná `main` | Přesunuto do M6 (schváleno uživatelem) | Gitea Actions runner potřebuje Docker socket a registrační token. Do M6 merge hlídá člověk, zelená sada a holdouty |
+| D71 | Opakovatelné demo | `gitea/reset-target-repo.sh` smaže repozitář `factory/target-shop` a znovu ho založí přes `gitea-init` | Po merge oprav zůstávají chyby opravené v `main` |
