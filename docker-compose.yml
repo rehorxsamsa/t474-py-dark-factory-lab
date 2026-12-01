@@ -178,6 +178,22 @@ services:
       - agent-sandbox
     restart: unless-stopped
 
+  # Staging: sestavený e-shop (Gunicorn, port 8000) pro holdout scénáře Validátoru;
+  # řídicí API na portu 9000 nasadí sestavení vyexportované sandboxem do /work/releases.
+  staging:
+    build: ./staging
+    image: t474-staging
+    container_name: staging-t474
+    environment:
+      RELEASES_ROOT: /work/releases
+      SHOP_PORT: "8000"
+    volumes:
+      - ./staging:/app
+      - sandbox-work:/work:ro
+    depends_on:
+      - agent-sandbox
+    restart: unless-stopped
+
   adminer:
     image: adminer
     container_name: adminer-t474

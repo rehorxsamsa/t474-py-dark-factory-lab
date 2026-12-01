@@ -1,12 +1,32 @@
 """HTTP API of the sandbox. Only the orchestrator (factory/worker) talks to it."""
 
-from typing import Any
+import base64
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from sandbox.tools import Role, ToolDeniedError, ToolError, execute
 from sandbox.workspace import UnsafePathError, WorkspaceNotFoundError, Workspaces
+
+
+class ReleaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ref: Literal["baseline", "current"]
+
+
+class Release(BaseModel):
+    path: str
+
+
+class FileChange(BaseModel):
+    path: str
+    content_b64: str | None  # None = the file was deleted
+
+
+class Changes(BaseModel):
+    files: list[FileChange]
 
 
 class ToolCall(BaseModel):
@@ -136,6 +156,31 @@ def create_app(workspaces: Workspaces) -> FastAPI:
             except WorkspaceNotFoundError as exc:
                 raise missing(run_id) from exc
             return SuiteOutcome(passed=result.exit_code == 0, detail=result.output)
+
+    @app.post("/workspaces/{run_id}/release")
+    def release(run_id: int, request: ReleaseRequest) -> Release:
+        with workspaces.locked(run_id):
+            try:
+                return Release(path=str(workspaces.release(run_id, request.ref)))
+            except WorkspaceNotFoundError as exc:
+                raise missing(run_id) from exc
+
+    @app.get("/workspaces/{run_id}/changes")
+    def changes(run_id: int) -> Changes:
+        with workspaces.locked(run_id):
+            try:
+                found = workspaces.changes(run_id)
+            except WorkspaceNotFoundError as exc:
+                raise missing(run_id) from exc
+        return Changes(
+            files=[
+                FileChange(
+                    path=path,
+                    content_b64=None if data is None else base64.b64encode(data).decode(),
+                )
+                for path, data in found
+            ]
+        )
 
     return app
 

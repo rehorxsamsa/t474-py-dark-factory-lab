@@ -1,8 +1,10 @@
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from sandbox.workspace import Workspaces
 from tests.conftest import FIXED_PRICING, RED_TEST
 
 
@@ -168,3 +170,45 @@ def test_reviewer_reads_but_never_writes_or_runs(prepared: TestClient) -> None:
     assert tool(prepared, "reviewer", "read_file", path="shop/pricing.py").json()["ok"] is True
     for name in ("write_file", "run_pytest", "run_ruff", "run_mypy"):
         assert tool(prepared, "reviewer", name, path="x", content="y").status_code == 403
+
+
+def test_release_exports_original_and_patched_trees(prepared: TestClient, tmp_path: Path) -> None:
+    write(prepared, "reproducer", "tests/test_vat.py", RED_TEST)
+    write(prepared, "programmer", "shop/pricing.py", FIXED_PRICING)
+
+    baseline = Path(prepared.post("/workspaces/1/release", json={"ref": "baseline"}).json()["path"])
+    current = Path(prepared.post("/workspaces/1/release", json={"ref": "current"}).json()["path"])
+
+    assert baseline.name == "run-1-baseline" and baseline.parent.name == "releases"
+    assert (baseline / "shop" / "pricing.py").read_text().endswith("amount * 1.2\n")
+    assert not (baseline / "tests" / "test_vat.py").exists()
+    assert (current / "shop" / "pricing.py").read_text() == FIXED_PRICING
+    assert (current / "tests" / "test_vat.py").exists()
+    assert not (current / ".git").exists()
+
+
+def test_release_rejects_unknown_ref(prepared: TestClient) -> None:
+    assert prepared.post("/workspaces/1/release", json={"ref": "main"}).status_code == 422
+
+
+def test_changes_lists_new_modified_and_deleted_files(prepared: TestClient) -> None:
+    import base64
+
+    write(prepared, "reproducer", "tests/test_vat.py", RED_TEST)
+    write(prepared, "programmer", "shop/pricing.py", FIXED_PRICING)
+    prepared.post("/workspaces/1/checkpoint")  # changes are always against the original
+
+    files = {
+        f["path"]: f["content_b64"] for f in prepared.get("/workspaces/1/changes").json()["files"]
+    }
+
+    assert set(files) == {"shop/pricing.py", "tests/test_vat.py"}
+    assert base64.b64decode(files["shop/pricing.py"]).decode() == FIXED_PRICING
+
+
+def test_changes_reports_deletion(prepared: TestClient, workspaces: Workspaces) -> None:
+    (workspaces.path(1) / "tests" / "test_basic.py").unlink()
+
+    files = prepared.get("/workspaces/1/changes").json()["files"]
+
+    assert files == [{"path": "tests/test_basic.py", "content_b64": None}]

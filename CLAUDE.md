@@ -32,7 +32,7 @@ Cílový e-shop má vlastní testy. Jeho chyby jsou záměrné a seznam je v `do
 docker compose run --rm target-shop pytest
 ```
 
-Sandbox agentů (varianta A, od M3) a runner varianty B (od M4) se ověřují stejnými kontrolami:
+Sandbox agentů (od M3), runner varianty B (od M4) a staging (od M5) se ověřují stejnými kontrolami:
 
 ```bash
 docker compose exec agent-sandbox pytest
@@ -43,6 +43,10 @@ docker compose exec agent-runner pytest
 docker compose exec agent-runner mypy --strict .
 docker compose exec agent-runner ruff check .
 docker compose exec agent-runner ruff format --check .
+docker compose exec staging pytest
+docker compose exec staging mypy --strict .
+docker compose exec staging ruff check .
+docker compose exec staging ruff format --check .
 ```
 
 Python, `uv`, pytest ani ruff se na hostiteli neinstalují — vše běží v kontejnerech.
@@ -92,7 +96,8 @@ t474-py-dark-factory-lab/
 | `gitea-init` | `gitea-init-t474` | — (jednorázová inicializace) |
 | `agent-sandbox` | `agent-sandbox-t474` | — (jen interní síť, bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | — (jen interní síť; Claude Agent SDK, má API klíč, nemá shell) |
+| `staging` | `staging-t474` | — (jen interní síť; e-shop na 8000, řízení nasazení na 9000) |
 | `adminer` | `adminer-t474` | 8081 |
 | `target-shop` | `target-shop-t474` | — (jen testy a zdroj) |
 
-Další služby (`ci`, `staging`) přibývají v pozdějších milnících.
+Služba `ci` (Gitea Actions) a chráněná `main` přibudou v M6.

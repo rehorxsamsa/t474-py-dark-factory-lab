@@ -189,7 +189,48 @@ class Workspaces:
         out = self._git(path, "ls-files", "--cached", "--others", "--exclude-standard")
         return sorted(line for line in out.splitlines() if (path / line).is_file())
 
+    # --- builds for staging and changes for the integrator ----------------------------
+
+    def release(self, run_id: int, ref: str) -> Path:
+        """Export the original (`baseline`) or the patched (`current`) tree for staging."""
+        path = self.require(run_id)
+        target = self._root / "releases" / f"run-{run_id}-{ref}"
+        shutil.rmtree(target, ignore_errors=True)
+        target.mkdir(parents=True)
+        if ref == "baseline":
+            names = self._git(path, "ls-tree", "-r", "--name-only", "-z", BASELINE_TAG)
+            for name in filter(None, names.split("\0")):
+                blob = self._git_bytes(path, "show", f"{BASELINE_TAG}:{name}")
+                _write(target / name, blob)
+        elif ref == "current":
+            for name in self.list_files(run_id):
+                _write(target / name, (path / name).read_bytes())
+        else:
+            raise ValueError(f"Neznámá verze {ref!r} (baseline | current).")
+        return target
+
+    def changes(self, run_id: int) -> list[tuple[str, bytes | None]]:
+        """Every file that differs from the original repository; None = deleted."""
+        path = self.require(run_id)
+        self._git(path, "add", "--all")
+        out = self._git(
+            path, "diff", "--cached", "--no-renames", "--name-status", "-z", BASELINE_TAG
+        )
+        fields = [field for field in out.split("\0") if field]
+        result: list[tuple[str, bytes | None]] = []
+        for status, name in zip(fields[0::2], fields[1::2], strict=True):
+            result.append((name, None if status == "D" else (path / name).read_bytes()))
+        return result
+
     # --- process helpers ---------------------------------------------------------------
+
+    def _git_bytes(self, cwd: Path, *args: str) -> bytes:
+        completed = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, timeout=self._timeout, check=False
+        )
+        if completed.returncode != 0:
+            raise RuntimeError(f"git {args[0]} selhal: {completed.stderr.decode(errors='replace')}")
+        return completed.stdout
 
     def _git(self, cwd: Path, *args: str) -> str:
         result = self._run(cwd, ["git", *args])
@@ -232,3 +273,8 @@ def resolve_inside(workspace: Path, relative: str) -> Path:
     if not target.is_relative_to(root) or target == root:
         raise UnsafePathError(f"Cesta mimo pracovní kopii: {relative!r}")
     return target
+
+
+def _write(target: Path, data: bytes) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
