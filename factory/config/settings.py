@@ -89,3 +89,13 @@ RUN_LIMITS = RunLimits(
     max_seconds=env_int("RUN_MAX_SECONDS", 1800),
     max_cost_usd=env_decimal("RUN_MAX_COST_USD", Decimal("5.00")),
 )
+
+# --- Variant A: own loop over the Messages API (AGENT_RUNNER=api) ---
+# Read only here and in web/container.py; never logged, never put into a prompt.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+ANTHROPIC_MODEL = env_str("ANTHROPIC_MODEL", "claude-opus-5-5")
+ANTHROPIC_EFFORT = env_str("ANTHROPIC_EFFORT", "medium")
+ANTHROPIC_FALLBACKS = env_bool("ANTHROPIC_FALLBACKS", default=True)
+AGENT_MAX_TURNS = env_int("AGENT_MAX_TURNS", 30)
+SANDBOX_URL = env_str("SANDBOX_URL", "http://agent-sandbox:8000")
+PROMPTS_DIR = env_str("PROMPTS_DIR", "/prompts")

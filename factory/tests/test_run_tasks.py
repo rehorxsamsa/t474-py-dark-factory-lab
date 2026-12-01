@@ -2,13 +2,24 @@ from collections.abc import Iterator
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
+from pytest_django.fixtures import Settings
 
 from config.celery import app
+from core.agents import AgentRole
+from core.composite_runner import CompositeRunner
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting
+from core.workspace import FakeWorkspace
+from runners.sandbox_client import SandboxClient
 from tasks.runs import LOCKED, advance_run
 from tests.test_repositories import make_ticket
-from web.container import build_agent_runner, build_git_hosting, build_orchestrator, run_lock
+from web.container import (
+    API_ROLES,
+    build_agents,
+    build_git_hosting,
+    build_orchestrator,
+    run_lock,
+)
 from web.models import Run, Step
 
 
@@ -47,16 +58,44 @@ def test_advance_task_skips_locked_run(eager: None) -> None:
 
 
 def test_container_builds_fakes() -> None:
-    assert isinstance(build_agent_runner("fake"), FakeAgentRunner)
+    runner, workspace = build_agents("fake")
+
+    assert isinstance(runner, FakeAgentRunner)
+    assert isinstance(workspace, FakeWorkspace)
     assert isinstance(build_git_hosting("fake"), FakeGitHosting)
+
+
+def test_api_variant_needs_a_key(settings: Settings) -> None:
+    settings.ANTHROPIC_API_KEY = ""
+
+    with pytest.raises(ImproperlyConfigured, match="ANTHROPIC_API_KEY"):
+        build_agents("api")
+
+
+def test_api_variant_uses_sandbox_and_real_agents_for_three_roles(settings: Settings) -> None:
+    settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
+    settings.SANDBOX_URL = "http://sandbox.invalid"
+
+    runner, workspace = build_agents("api")
+
+    assert isinstance(runner, CompositeRunner)
+    assert isinstance(workspace, SandboxClient)
+    assert API_ROLES == (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER)
+
+
+def test_api_variant_rejects_unknown_effort(settings: Settings) -> None:
+    settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
+    settings.ANTHROPIC_EFFORT = "turbo"
+
+    with pytest.raises(ImproperlyConfigured, match="ANTHROPIC_EFFORT"):
+        build_agents("api")
 
 
 @pytest.mark.parametrize(
     ("builder", "value", "message"),
     [
-        (build_agent_runner, "api", "milníku 3"),
-        (build_agent_runner, "sdk", "milníku 4"),
-        (build_agent_runner, "nonsense", "Neznámá"),
+        (build_agents, "sdk", "milníku 4"),
+        (build_agents, "nonsense", "Neznámá"),
         (build_git_hosting, "gitea", "milníku 5"),
     ],
 )

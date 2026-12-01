@@ -1,27 +1,39 @@
 """Composition root: builds the orchestrator and its adapters from settings.
 
-This is the only place that decides which `AgentRunner` and `GitHosting`
-implementation the factory uses; everything else receives them as arguments.
+This is the only place that decides which `AgentRunner`, `Workspace` and
+`GitHosting` implementation the factory uses; everything else receives them
+as arguments.
 """
 
+from pathlib import Path
+
+import anthropic
+import httpx
 import redis
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from redis.lock import Lock
 
-from core.agents import AgentRunner
+from core.agents import AgentRole, AgentRunner
+from core.composite_runner import CompositeRunner
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting, GitHosting
 from core.limits import LimitGuard
 from core.orchestrator import Orchestrator
 from core.runs import SystemClock
 from core.workspace import FakeWorkspace, Workspace
+from runners.api_runner import AnthropicSender, ApiAgentRunner, Effort
+from runners.sandbox_client import SandboxClient
+from runners.tools import ToolExecutor
 from web.repositories import DjangoRunRepository
 
 LOCK_TIMEOUT_SECONDS = 900
+SANDBOX_TIMEOUT_SECONDS = 180  # longer than the sandbox's own 120 s command limit
+
+# Roles with a real agent in variant A; Reviewer and Validator stay fake until M5.
+API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER)
 
 _PLANNED = {
-    ("AGENT_RUNNER", "api"): "milníku 3",
     ("AGENT_RUNNER", "sdk"): "milníku 4",
     ("GIT_HOSTING", "gitea"): "milníku 5",
 }
@@ -34,9 +46,45 @@ def _not_yet(setting: str, value: str) -> ImproperlyConfigured:
     return ImproperlyConfigured(f"Neznámá hodnota {setting}={value!r}.")
 
 
-def build_agent_runner(name: str) -> AgentRunner:
+def _effort(value: str) -> Effort:
+    match value:
+        case "low" | "medium" | "high" | "xhigh" | "max":
+            return value
+    raise ImproperlyConfigured(f"Neznámá hodnota ANTHROPIC_EFFORT={value!r}.")
+
+
+def build_sandbox_client() -> SandboxClient:
+    http = httpx.Client(base_url=settings.SANDBOX_URL, timeout=SANDBOX_TIMEOUT_SECONDS)
+    return SandboxClient(http)
+
+
+def build_api_runner(tools: ToolExecutor) -> ApiAgentRunner:
+    if not settings.ANTHROPIC_API_KEY:
+        raise ImproperlyConfigured("AGENT_RUNNER=api potřebuje ANTHROPIC_API_KEY v .env.")
+    sender = AnthropicSender(
+        anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY),
+        model=settings.ANTHROPIC_MODEL,
+        effort=_effort(settings.ANTHROPIC_EFFORT),
+        fallbacks=settings.ANTHROPIC_FALLBACKS,
+    )
+    return ApiAgentRunner(
+        sender,
+        tools,
+        prompts_dir=Path(settings.PROMPTS_DIR),
+        model=settings.ANTHROPIC_MODEL,
+        max_turns=settings.AGENT_MAX_TURNS,
+    )
+
+
+def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
+    """The agent runner and the workspace it works in always come as a pair."""
     if name == "fake":
-        return FakeAgentRunner()
+        return FakeAgentRunner(), FakeWorkspace()
+    if name == "api":
+        sandbox = build_sandbox_client()
+        api = build_api_runner(sandbox)
+        runner = CompositeRunner({role: api for role in API_ROLES}, default=FakeAgentRunner())
+        return runner, sandbox
     raise _not_yet("AGENT_RUNNER", name)
 
 
@@ -46,19 +94,13 @@ def build_git_hosting(name: str) -> GitHosting:
     raise _not_yet("GIT_HOSTING", name)
 
 
-def build_workspace(runner_name: str) -> Workspace:
-    """The fake runner needs no real repository; real agents work in the sandbox."""
-    if runner_name == "fake":
-        return FakeWorkspace()
-    raise _not_yet("AGENT_RUNNER", runner_name)
-
-
 def build_orchestrator() -> Orchestrator:
+    runner, workspace = build_agents(settings.AGENT_RUNNER)
     return Orchestrator(
         runs=DjangoRunRepository(),
-        runner=build_agent_runner(settings.AGENT_RUNNER),
+        runner=runner,
         git=build_git_hosting(settings.GIT_HOSTING),
-        workspace=build_workspace(settings.AGENT_RUNNER),
+        workspace=workspace,
         guard=LimitGuard(settings.RUN_LIMITS),
         clock=SystemClock(),
         run_url_template=settings.FACTORY_PUBLIC_URL + "/runs/{run_id}",
