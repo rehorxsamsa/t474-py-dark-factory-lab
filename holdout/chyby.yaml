@@ -1,0 +1,108 @@
+# Skryté scénáře ke známým chybám e-shopu (docs/target-bugs.md). V původním e-shopu
+# selhávají; jakmile oprava zlepší kteroukoli skupinu, musí projít celá skupina.
+# Chyba 7 (doprava zdarma přesně od 1000 Kč s DPH) scénář nemá: s cenami v katalogu
+# nejde hranici přesně trefit.
+
+- id: sleva-kosik
+  group: sleva
+  title: Sleva SLEVA10 se počítá z ceny bez DPH (košík)
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 1, quantity: 1}, status: 201}
+    - method: GET
+      path: "/api/cart?code=SLEVA10"
+      status: 200
+      expect: {totals.discount: 100.0, totals.vat: 189.0, totals.total: 1089.0}
+
+- id: sleva-objednavka
+  group: sleva
+  title: Sleva SLEVA10 se počítá z ceny bez DPH (objednávka monitoru)
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 4, quantity: 1}, status: 201}
+    - method: POST
+      path: /api/orders
+      json: {discount_code: SLEVA10}
+      status: 201
+      expect: {totals.discount: 499.0, totals.total: 5434.11}
+
+- id: kvantita-zaporna
+  group: kvantita
+  title: Záporná kvantita se odmítne a košík zůstane prázdný
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 1, quantity: -2}, status: 400}
+    - {method: GET, path: /api/cart, status: 200, expect: {items.length: 0}}
+
+- id: kvantita-nulova
+  group: kvantita
+  title: Nulová kvantita se odmítne
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 2, quantity: 0}, status: 400}
+
+- id: zaokrouhleni-kosik-usb
+  group: zaokrouhleni
+  title: 3× USB kabel – DPH a celková cena na haléře (ROUND_HALF_UP)
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 3, quantity: 3}, status: 201}
+    - {method: GET, path: /api/cart, status: 200, expect: {totals.vat: 56.39, totals.total: 423.89}}
+
+- id: zaokrouhleni-kosik-mys
+  group: zaokrouhleni
+  title: 5× myš – celková cena 2116,90 Kč
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 2, quantity: 5}, status: 201}
+    - {method: GET, path: /api/cart, status: 200, expect: {totals.total: 2116.9}}
+
+- id: zaokrouhleni-objednavka
+  group: zaokrouhleni
+  title: Objednávka 3× USB kabel má celkovou cenu 423,89 Kč (číslo v JSON)
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 3, quantity: 3}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201, expect: {totals.total: 423.89}}
+
+- id: hledani-velikost-pismen
+  group: hledani
+  title: Hledání nerozlišuje velikost písmen
+  steps:
+    - {method: GET, path: "/api/products?q=myš", status: 200, expect: {length: 2}}
+
+- id: sklad-mnozstvi
+  group: sklad
+  title: Objednávka sníží sklad o objednané množství
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 3, quantity: 5}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201}
+    - {method: GET, path: /api/products/3, status: 200, expect: {stock: 95}}
+
+- id: kosik-slouceni
+  group: duplicitni-polozky
+  title: Stejné zboží přidané dvakrát je v košíku jedním řádkem
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 2, quantity: 1}, status: 201}
+    - {method: POST, path: /api/cart/items, json: {product_id: 2, quantity: 1}, status: 201}
+    - {method: GET, path: /api/cart, status: 200, expect: {items.length: 1, items.0.quantity: 2}}
+
+- id: objednavky-unikatni-id
+  group: cisla-objednavek
+  title: Číslo objednávky se po stornu neopakuje
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 1, quantity: 1}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201, expect: {id: 1}}
+    - {method: POST, path: /api/cart/items, json: {product_id: 2, quantity: 1}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201, expect: {id: 2}}
+    - {method: POST, path: /api/orders/1/cancel, status: 200}
+    - {method: POST, path: /api/cart/items, json: {product_id: 3, quantity: 1}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201, expect: {id: 3}}
+
+- id: odebrani-chybejici
+  group: odebrani
+  title: Odebrání zboží, které v košíku není, vrací 404
+  steps:
+    - {method: DELETE, path: /api/cart/items/99, status: 404}
+
+- id: storno-vraci-sklad
+  group: storno
+  title: Storno objednávky vrátí zboží na sklad
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 4, quantity: 1}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201}
+    - {method: POST, path: /api/orders/1/cancel, status: 200}
+    - {method: GET, path: /api/products/4, status: 200, expect: {stock: 5}}

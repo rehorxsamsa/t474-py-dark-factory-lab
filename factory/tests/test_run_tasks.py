@@ -5,14 +5,14 @@ from django.core.exceptions import ImproperlyConfigured
 from pytest_django.fixtures import Settings
 
 from config.celery import app
-from core.agents import AgentRole, RunContext
+from core.agents import AgentRole
 from core.composite_runner import CompositeRunner
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting
 from core.workspace import FakeWorkspace
 from runners.sandbox_client import SandboxClient
+from runners.validator import HoldoutValidator
 from tasks.runs import LOCKED, advance_run
-from tests.support import TICKET
 from tests.test_repositories import make_ticket
 from web.container import (
     API_ROLES,
@@ -105,17 +105,6 @@ def test_container_rejects_unavailable_adapters(builder: object, value: str, mes
         builder(value)
 
 
-def test_api_variant_stand_ins_add_no_usage(settings: Settings) -> None:
-    settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
-    runner, _ = build_agents("api")
-    ctx = RunContext(run_id=1, ticket=TICKET, attempt=1)
-
-    for role in (AgentRole.VALIDATOR,):
-        usage = runner.run(role, ctx).usage
-        assert usage.total_tokens == 0
-        assert usage.cost_usd == 0
-
-
 @pytest.mark.django_db
 def test_run_keeps_its_variant_when_env_changes(eager: None, settings: Settings) -> None:
     run = build_orchestrator("fake").start(make_ticket().pk, "fake")
@@ -134,5 +123,16 @@ def test_sdk_variant_uses_agent_runner_and_sandbox(settings: Settings) -> None:
 
     assert isinstance(runner, CompositeRunner)
     assert isinstance(workspace, SandboxClient)
-    ctx = RunContext(run_id=1, ticket=TICKET, attempt=1)
-    assert runner.run(AgentRole.VALIDATOR, ctx).usage.total_tokens == 0
+
+
+@pytest.mark.parametrize("variant", ["api", "sdk"])
+def test_real_variants_use_holdout_validator_and_real_reviewer(
+    settings: Settings, variant: str
+) -> None:
+    settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
+
+    runner, _ = build_agents(variant)
+
+    assert isinstance(runner, CompositeRunner)
+    assert isinstance(runner.runner_for(AgentRole.VALIDATOR), HoldoutValidator)
+    assert not isinstance(runner.runner_for(AgentRole.REVIEWER), FakeAgentRunner)

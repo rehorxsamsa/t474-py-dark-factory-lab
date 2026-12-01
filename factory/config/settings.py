@@ -102,3 +102,8 @@ PROMPTS_DIR = env_str("PROMPTS_DIR", "/prompts")
 
 # --- Variant B: Claude Agent SDK in agent-runner (AGENT_RUNNER=sdk) ---
 AGENT_RUNNER_URL = env_str("AGENT_RUNNER_URL", "http://agent-runner:8000")
+
+# --- Validator: hidden holdout scenarios against staging (variants A and B) ---
+HOLDOUT_DIR = env_str("HOLDOUT_DIR", "/holdout")
+STAGING_URL = env_str("STAGING_URL", "http://staging:9000")
+STAGING_SHOP_URL = env_str("STAGING_SHOP_URL", "http://staging:8000")

@@ -1,0 +1,51 @@
+# Skryté scénáře – vidí je jen Validátor (factory/worker), nikdy agenti ani sandbox.
+# Skupina „regrese“: chování, které funguje už v původním e-shopu a nesmí se rozbít.
+- id: regrese-katalog
+  group: regrese
+  title: Katalog obsahuje 6 produktů
+  steps:
+    - {method: GET, path: /api/products, status: 200, expect: {length: 6}}
+
+- id: regrese-neznamy-produkt
+  group: regrese
+  title: Neznámý produkt vrací 404
+  steps:
+    - {method: GET, path: /api/products/999, status: 404}
+    - {method: POST, path: /api/cart/items, json: {product_id: 999, quantity: 1}, status: 404}
+
+- id: regrese-hledani-presne
+  group: regrese
+  title: Hledání „Monitor“ najde jeden produkt
+  steps:
+    - {method: GET, path: "/api/products?q=Monitor", status: 200, expect: {length: 1, 0.name: Monitor}}
+
+- id: regrese-kosik-bez-slevy
+  group: regrese
+  title: Košík s klávesnicí bez slevy (DPH 21 %, doprava zdarma)
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 1, quantity: 1}, status: 201}
+    - method: GET
+      path: /api/cart
+      status: 200
+      expect: {totals.subtotal: 1000.0, totals.vat: 210.0, totals.shipping: 0.0, totals.total: 1210.0}
+
+- id: regrese-mala-objednavka-doprava
+  group: regrese
+  title: Malá objednávka platí dopravu 99 Kč
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 5, quantity: 1}, status: 201}
+    - {method: GET, path: /api/cart, status: 200, expect: {totals.shipping: 99.0, totals.total: 339.79}}
+
+- id: regrese-objednavka
+  group: regrese
+  title: Objednávka monitoru vyprázdní košík
+  steps:
+    - {method: POST, path: /api/cart/items, json: {product_id: 4, quantity: 1}, status: 201}
+    - {method: POST, path: /api/orders, json: {}, status: 201, expect: {totals.total: 6037.9, status: new}}
+    - {method: GET, path: /api/cart, status: 200, expect: {items.length: 0}}
+
+- id: regrese-prazdny-kosik
+  group: regrese
+  title: Prázdný košík nejde objednat
+  steps:
+    - {method: POST, path: /api/orders, json: {}, status: 400}

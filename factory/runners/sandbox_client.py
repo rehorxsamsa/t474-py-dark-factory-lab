@@ -64,6 +64,10 @@ class SandboxClient:
         body = self._request("POST", f"/workspaces/{run_id}/suite")
         return SuiteResult(bool(body["passed"]), _tail(str(body["detail"])))
 
+    def release(self, run_id: int, ref: str) -> str:
+        """Export a build for staging: `baseline` (original) or `current` (patched)."""
+        return str(self._request("POST", f"/workspaces/{run_id}/release", {"ref": ref})["path"])
+
     def diff(self, run_id: int) -> str:
         return str(self._request("GET", f"/workspaces/{run_id}/diff")["diff"])
 

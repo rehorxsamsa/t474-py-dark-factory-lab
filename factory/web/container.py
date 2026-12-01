@@ -5,6 +5,8 @@ This is the only place that decides which `AgentRunner`, `Workspace` and
 as arguments.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import anthropic
@@ -12,6 +14,7 @@ import httpx
 import redis
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from redis.exceptions import LockError
 from redis.lock import Lock
 
 from core.agents import AgentRole, AgentRunner, Usage
@@ -26,11 +29,13 @@ from runners.api_runner import AnthropicSender, ApiAgentRunner, Effort
 from runners.sandbox_client import SandboxClient
 from runners.sdk_runner import AgentSdkRunner
 from runners.tools import ToolExecutor
+from runners.validator import Builds, HoldoutValidator, StagingClient, load_scenarios
 from web.repositories import DjangoRunRepository
 
 LOCK_TIMEOUT_SECONDS = 1200  # longer than the slowest agent call (AGENT_RUNNER_TIMEOUT_SECONDS)
 SANDBOX_TIMEOUT_SECONDS = 180  # longer than the sandbox's own 120 s command limit
 AGENT_RUNNER_TIMEOUT_SECONDS = 900  # one whole SDK agent run (many turns)
+STAGING_LOCK_SECONDS = 900  # one validation: ~25 scenarios × 2 builds × a fresh deploy each
 
 # Roles with a real LLM agent in variants A and B (the Validator is deterministic code).
 API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER, AgentRole.REVIEWER)
@@ -89,9 +94,36 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
         real: AgentRunner = build_api_runner(sandbox) if name == "api" else build_sdk_runner()
         # Stand-ins for roles without a real agent yet must not add made-up usage to real runs.
         stand_in = FakeAgentRunner(usage=Usage())
-        runner = CompositeRunner({role: real for role in API_ROLES}, default=stand_in)
+        roles: dict[AgentRole, AgentRunner] = {role: real for role in API_ROLES}
+        roles[AgentRole.VALIDATOR] = build_validator(sandbox)
+        runner = CompositeRunner(roles, default=stand_in)
         return runner, sandbox
     raise _not_yet("AGENT_RUNNER", name)
+
+
+def build_validator(builds: Builds) -> HoldoutValidator:
+    """Deterministic Validator: hidden scenarios (holdout/) against staging."""
+    return HoldoutValidator(
+        scenarios=load_scenarios(Path(settings.HOLDOUT_DIR)),
+        builds=builds,
+        staging=StagingClient(httpx.Client(base_url=settings.STAGING_URL, timeout=60)),
+        shop=httpx.Client(base_url=settings.STAGING_SHOP_URL, timeout=10),
+        staging_lock=staging_lock,
+    )
+
+
+@contextmanager
+def staging_lock() -> Iterator[None]:
+    """One staging serves one validation at a time; others wait for it."""
+    client = redis.Redis.from_url(settings.REDIS_URL)
+    lock: Lock = client.lock("factory:staging-lock", timeout=STAGING_LOCK_SECONDS)
+    if not lock.acquire(blocking=True, blocking_timeout=STAGING_LOCK_SECONDS):
+        raise TimeoutError("Staging je dlouho obsazený jinou validací.")
+    try:
+        yield
+    finally:
+        with suppress(LockError):
+            lock.release()
 
 
 def build_sdk_runner() -> AgentSdkRunner:

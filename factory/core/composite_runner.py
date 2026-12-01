@@ -11,4 +11,7 @@ class CompositeRunner:
         self._default = default
 
     def run(self, role: AgentRole, ctx: RunContext) -> AgentResult:
-        return self._runners.get(role, self._default).run(role, ctx)
+        return self.runner_for(role).run(role, ctx)
+
+    def runner_for(self, role: AgentRole) -> AgentRunner:
+        return self._runners.get(role, self._default)
