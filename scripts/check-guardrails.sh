@@ -12,6 +12,7 @@ PROJECT="t474-py-dark-factory-lab"
 HARDENED="agent-sandbox-t474 agent-runner-t474 staging-t474 egress-t474 ci-t474"
 INTERNAL_ONLY="agent-sandbox-t474 agent-runner-t474 staging-t474 ci-t474 worker-t474 db-t474 redis-t474"
 KEY_ALLOWED="factory-t474 worker-t474 agent-runner-t474"
+NEEDS_HOME="agent-runner-t474 ci-t474"  # Claude Code a act_runner si ukládají stav do HOME
 failures=0
 
 check() {  # check <popis> <podmínka jako výsledek příkazu>
@@ -50,6 +51,9 @@ for c in $HARDENED; do
     [ "$mem" -gt 0 ] && [ "$pids" -gt 0 ] && r=ok || r="mem=$mem pids=$pids"; check "$c limity paměti a procesů" "$r"
     docker exec "$c" sh -c 'touch /usr/x 2>/dev/null' && r="zápis do /usr prošel" || r=ok
     check "$c nezapíše mimo povolené adresáře" "$r"
+    case " $NEEDS_HOME " in *" $c "*) ;; *) continue ;; esac
+    docker exec "$c" sh -c 'f="$HOME/.guardrails-probe"; touch "$f" && rm -f "$f"' 2>/dev/null && r=ok || r="HOME $(docker exec "$c" sh -c 'echo $HOME') není zapisovatelný"
+    check "$c má zapisovatelný HOME" "$r"
 done
 
 echo "API klíč:"

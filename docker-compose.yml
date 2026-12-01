@@ -198,7 +198,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /home/runner
+      - /home/runner:uid=1000,gid=1000,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 2g
@@ -265,7 +265,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /home/ci
+      - /home/ci:uid=1000,gid=1000,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 1g
