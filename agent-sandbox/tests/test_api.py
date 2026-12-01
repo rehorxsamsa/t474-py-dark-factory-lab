@@ -162,3 +162,9 @@ def test_red_check_of_missing_or_unsafe_file(prepared: TestClient, test_file: st
 def test_delete_workspace(prepared: TestClient) -> None:
     assert prepared.delete("/workspaces/1").status_code == 204
     assert prepared.get("/workspaces/1/changed").status_code == 404
+
+
+def test_reviewer_reads_but_never_writes_or_runs(prepared: TestClient) -> None:
+    assert tool(prepared, "reviewer", "read_file", path="shop/pricing.py").json()["ok"] is True
+    for name in ("write_file", "run_pytest", "run_ruff", "run_mypy"):
+        assert tool(prepared, "reviewer", name, path="x", content="y").status_code == 403

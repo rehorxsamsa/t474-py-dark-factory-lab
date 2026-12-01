@@ -58,6 +58,7 @@ TOOL_DEFINITIONS: dict[str, BetaToolParam] = {
 
 ROLE_TOOLS: dict[AgentRole, tuple[str, ...]] = {
     AgentRole.TRIAGE: ("list_files", "read_file"),
+    AgentRole.REVIEWER: ("list_files", "read_file"),
     AgentRole.REPRODUCER: ("list_files", "read_file", "write_file", "run_pytest"),
     AgentRole.PROGRAMMER: (
         "list_files",

@@ -21,10 +21,12 @@ class Role(StrEnum):
     TRIAGE = "triage"
     REPRODUCER = "reproducer"
     PROGRAMMER = "programmer"
+    REVIEWER = "reviewer"
 
 
 ROLE_TOOLS: dict[Role, frozenset[str]] = {
     Role.TRIAGE: frozenset({"list_files", "read_file"}),
+    Role.REVIEWER: frozenset({"list_files", "read_file"}),
     Role.REPRODUCER: frozenset({"list_files", "read_file", "write_file", "run_pytest"}),
     Role.PROGRAMMER: frozenset(
         {"list_files", "read_file", "write_file", "run_pytest", "run_ruff", "run_mypy"}

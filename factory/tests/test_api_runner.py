@@ -258,7 +258,7 @@ def test_role_without_api_agent_is_refused() -> None:
     runner, _, _ = make_runner([])
 
     with pytest.raises(KeyError):
-        runner.run(AgentRole.REVIEWER, CTX)
+        runner.run(AgentRole.VALIDATOR, CTX)
 
 
 def test_only_triage_sees_the_ticket_and_it_is_delimited() -> None:
@@ -314,3 +314,34 @@ def test_system_prompt_comes_from_prompts_dir() -> None:
     assert sender.requests[0]["system"].startswith("Jsi Triage")
     assert result.prompt.startswith("Jsi Triage")
     assert "<ticket>" in result.prompt
+
+
+def test_reviewer_returns_changes_with_feedback() -> None:
+    reply = {
+        "decision": "changes_requested",
+        "feedback": "Chybí kvantita 0.",
+        "summary": "Neúplné.",
+    }
+    runner, sender, _ = make_runner(
+        [message([tool_use("read_file", {"path": "shop/cart.py"})], "tool_use"), final(reply)]
+    )
+    ctx = RunContext(
+        run_id=3, ticket=TICKET, attempt=1, spec="SPEC", test_file="tests/test_q.py", diff="+fix"
+    )
+
+    result = runner.run(AgentRole.REVIEWER, ctx)
+
+    assert result.outcome is AgentOutcome.CHANGES_REQUESTED
+    assert result.feedback == "Chybí kvantita 0."
+    assert sender.requests[0]["system"].startswith("Jsi Recenzent")
+    task = sender.requests[0]["messages"][0]["content"]
+    assert "```diff\n+fix\n```" in task and "tests/test_q.py" in task and "SPEC" in task
+    assert "<ticket>" not in task
+    assert [t["name"] for t in sender.requests[0]["tools"]] == ["list_files", "read_file"]
+
+
+def test_reviewer_approval() -> None:
+    reply = {"decision": "approved", "feedback": "", "summary": "V pořádku."}
+    runner, _, _ = make_runner([final(reply)])
+
+    assert runner.run(AgentRole.REVIEWER, CTX).outcome is AgentOutcome.APPROVED

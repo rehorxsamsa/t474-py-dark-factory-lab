@@ -70,10 +70,26 @@ class ProgrammerOutput(RoleOutput):
         return AgentResult(outcome=outcome, summary=self.summary, **audit.fields())
 
 
+class ReviewerOutput(RoleOutput):
+    decision: Literal["approved", "changes_requested"]
+    feedback: str
+    summary: str
+
+    def to_result(self, audit: Audit) -> AgentResult:
+        if self.decision == "approved":
+            outcome = AgentOutcome.APPROVED
+        else:
+            outcome = AgentOutcome.CHANGES_REQUESTED
+        return AgentResult(
+            outcome=outcome, feedback=self.feedback, summary=self.summary, **audit.fields()
+        )
+
+
 OUTPUTS: dict[AgentRole, type[RoleOutput]] = {
     AgentRole.TRIAGE: TriageOutput,
     AgentRole.REPRODUCER: ReproducerOutput,
     AgentRole.PROGRAMMER: ProgrammerOutput,
+    AgentRole.REVIEWER: ReviewerOutput,
 }
 
 
@@ -117,8 +133,10 @@ def task_message(role: AgentRole, ctx: RunContext) -> str:
         parts.append(ticket_block(ctx.ticket))
     else:
         parts.append(f"## Specifikace chyby\n\n{ctx.spec}")
-    if role is AgentRole.PROGRAMMER and ctx.test_file:
+    if role in (AgentRole.PROGRAMMER, AgentRole.REVIEWER) and ctx.test_file:
         parts.append(f"## Reprodukční test\n\n`{ctx.test_file}` – na současném kódu selhává.")
+    if role is AgentRole.REVIEWER:
+        parts.append(f"## Navrhovaná změna (diff proti původnímu kódu)\n\n```diff\n{ctx.diff}\n```")
     if ctx.feedback:
         parts.append(f"## Zpětná vazba k předchozímu pokusu\n\n{ctx.feedback}")
     parts.append(f"Pokus č. {ctx.attempt}.")

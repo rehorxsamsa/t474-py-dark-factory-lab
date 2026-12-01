@@ -30,6 +30,9 @@ from runner.policy import BUILTIN_TOOLS, FORBIDDEN_TOOLS, Role, allowed_tool_nam
 QueryFn = Callable[[str, ClaudeAgentOptions], AsyncIterator[Message]]
 
 TOOL_NOTES: dict[Role, str] = {
+    "reviewer": (
+        "Pro čtení repozitáře máš nástroje Read, Glob a Grep; nic neměníš a nic nespouštíš."
+    ),
     "triage": (
         "Pro čtení repozitáře máš nástroje Read, Glob a Grep; pracovní adresář je jeho kořen."
     ),

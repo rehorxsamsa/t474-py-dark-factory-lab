@@ -32,8 +32,8 @@ LOCK_TIMEOUT_SECONDS = 1200  # longer than the slowest agent call (AGENT_RUNNER_
 SANDBOX_TIMEOUT_SECONDS = 180  # longer than the sandbox's own 120 s command limit
 AGENT_RUNNER_TIMEOUT_SECONDS = 900  # one whole SDK agent run (many turns)
 
-# Roles with a real agent in variants A and B; Reviewer and Validator stay fake until M5.
-API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER)
+# Roles with a real LLM agent in variants A and B (the Validator is deterministic code).
+API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER, AgentRole.REVIEWER)
 
 # Variants that can run right now (fake = scripted, api = variant A, sdk = variant B).
 AVAILABLE_RUNNERS = ("fake", "api", "sdk")

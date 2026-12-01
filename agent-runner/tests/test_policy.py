@@ -116,3 +116,10 @@ def test_untracked_files_are_new(ws: Path) -> None:
         decide("reproducer", "Write", {"file_path": "tests/test_basic.py"}, ws, never_tracked)
         is None
     )
+
+
+def test_reviewer_is_read_only(ws: Path) -> None:
+    assert check(ws, "reviewer", "Read", file_path="shop/cart.py") is None
+    assert check(ws, "reviewer", "Grep", pattern="quantity") is None
+    for tool in ("Write", "Edit", mcp("run_pytest"), "Bash"):
+        assert check(ws, "reviewer", tool, file_path="shop/cart.py") is not None

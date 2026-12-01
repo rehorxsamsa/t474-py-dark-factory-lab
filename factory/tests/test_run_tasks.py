@@ -81,7 +81,7 @@ def test_api_variant_uses_sandbox_and_real_agents_for_three_roles(settings: Sett
 
     assert isinstance(runner, CompositeRunner)
     assert isinstance(workspace, SandboxClient)
-    assert API_ROLES == (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER)
+    assert AgentRole.REVIEWER in API_ROLES and AgentRole.VALIDATOR not in API_ROLES
 
 
 def test_api_variant_rejects_unknown_effort(settings: Settings) -> None:
@@ -110,7 +110,7 @@ def test_api_variant_stand_ins_add_no_usage(settings: Settings) -> None:
     runner, _ = build_agents("api")
     ctx = RunContext(run_id=1, ticket=TICKET, attempt=1)
 
-    for role in (AgentRole.REVIEWER, AgentRole.VALIDATOR):
+    for role in (AgentRole.VALIDATOR,):
         usage = runner.run(role, ctx).usage
         assert usage.total_tokens == 0
         assert usage.cost_usd == 0
@@ -135,4 +135,4 @@ def test_sdk_variant_uses_agent_runner_and_sandbox(settings: Settings) -> None:
     assert isinstance(runner, CompositeRunner)
     assert isinstance(workspace, SandboxClient)
     ctx = RunContext(run_id=1, ticket=TICKET, attempt=1)
-    assert runner.run(AgentRole.REVIEWER, ctx).usage.total_tokens == 0
+    assert runner.run(AgentRole.VALIDATOR, ctx).usage.total_tokens == 0

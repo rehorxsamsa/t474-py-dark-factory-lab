@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
-Role = Literal["triage", "reproducer", "programmer"]
+Role = Literal["triage", "reproducer", "programmer", "reviewer"]
 
 MCP_SERVER = "factory"
 STRUCTURED_OUTPUT = "StructuredOutput"  # the SDK's internal tool for output_format
@@ -24,12 +24,14 @@ WRITE_TOOLS = ("Write", "Edit")
 
 BUILTIN_TOOLS: dict[Role, tuple[str, ...]] = {
     "triage": READ_TOOLS,
+    "reviewer": READ_TOOLS,
     "reproducer": READ_TOOLS + WRITE_TOOLS,
     "programmer": READ_TOOLS + WRITE_TOOLS,
 }
 
 SANDBOX_TOOLS: dict[Role, tuple[str, ...]] = {
     "triage": (),
+    "reviewer": (),
     "reproducer": ("run_pytest",),
     "programmer": ("run_pytest", "run_ruff", "run_mypy"),
 }

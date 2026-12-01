@@ -230,6 +230,6 @@ def test_http_run_end_to_end_with_fake_query(tmp_path: Path) -> None:
 def test_http_run_rejects_unknown_role(tmp_path: Path) -> None:
     client = TestClient(create_app(tmp_path, "http://sandbox", scripted([])))
 
-    body = {**request().model_dump(), "role": "reviewer"}
+    body = {**request().model_dump(), "role": "validator"}
 
     assert client.post("/run", json=body).status_code == 422
