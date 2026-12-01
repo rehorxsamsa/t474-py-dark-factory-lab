@@ -66,8 +66,9 @@ class Orchestrator:
         self._clock = clock
         self._run_url_template = run_url_template
 
-    def start(self, ticket_id: int) -> RunSnapshot:
-        return self._runs.create(ticket_id, self._clock.now())
+    def start(self, ticket_id: int, agent_runner: str = "") -> RunSnapshot:
+        """Create a run; `agent_runner` records which variant (fake, api, sdk) will work on it."""
+        return self._runs.create(ticket_id, self._clock.now(), agent_runner)
 
     def advance(self, run_id: int) -> RunSnapshot:
         run = self._runs.get(run_id)

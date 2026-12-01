@@ -31,13 +31,14 @@ class InMemoryRunRepository:
         self.runs: dict[int, RunSnapshot] = {}
         self.steps: dict[int, list[StepRecord]] = {}
 
-    def create(self, ticket_id: int, started_at: datetime) -> RunSnapshot:
+    def create(self, ticket_id: int, started_at: datetime, agent_runner: str) -> RunSnapshot:
         run = RunSnapshot(
             id=len(self.runs) + 1,
             ticket_id=ticket_id,
             ticket=TICKET,
             state=RunState.TRIAGE,
             started_at=started_at,
+            agent_runner=agent_runner,
         )
         self.runs[run.id] = run
         self.steps[run.id] = []

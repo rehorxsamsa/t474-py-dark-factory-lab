@@ -17,6 +17,7 @@ class RunSnapshot:
     ticket: TicketData
     state: RunState
     started_at: datetime
+    agent_runner: str = ""
     spec: str = ""
     test_file: str = ""
     diff: str = ""
@@ -52,7 +53,7 @@ class RunNotFoundError(Exception):
 
 
 class RunRepository(Protocol):
-    def create(self, ticket_id: int, started_at: datetime) -> RunSnapshot: ...
+    def create(self, ticket_id: int, started_at: datetime, agent_runner: str) -> RunSnapshot: ...
 
     def get(self, run_id: int) -> RunSnapshot: ...
 

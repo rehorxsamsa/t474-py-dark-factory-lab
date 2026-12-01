@@ -41,11 +41,12 @@ def test_create_and_get_round_trip() -> None:
     ticket = make_ticket()
     repo = DjangoRunRepository()
 
-    run = repo.create(ticket.pk, FakeClock().now())
+    run = repo.create(ticket.pk, FakeClock().now(), "api")
 
     loaded = repo.get(run.id)
     assert loaded == run
     assert loaded.state is RunState.TRIAGE
+    assert loaded.agent_runner == "api"
     assert loaded.ticket.title == "Záporná kvantita"
     ticket.refresh_from_db()
     assert ticket.status == "triage"

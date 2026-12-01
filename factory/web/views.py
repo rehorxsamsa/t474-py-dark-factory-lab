@@ -1,12 +1,14 @@
 """Server-rendered pages of the dashboard."""
 
-from django.http import HttpRequest, HttpResponse
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from core.git_hosting import GitHostingError
 from core.run_machine import InvalidTransitionError
 from web import services
+from web.container import AVAILABLE_RUNNERS
 from web.forms import TicketForm
 from web.models import AgentCall, Run, Ticket
 
@@ -15,6 +17,8 @@ def home(request: HttpRequest) -> HttpResponse:
     context = {
         "tickets": Ticket.objects.all()[:20],
         "runs": Run.objects.select_related("ticket")[:20],
+        "runner_choices": runner_choices(),
+        "default_runner": settings.AGENT_RUNNER,
     }
     return render(request, "web/home.html", context)
 
@@ -35,7 +39,12 @@ def run_detail(request: HttpRequest, run_id: int, error: str = "") -> HttpRespon
     calls = {call.step_id: call for call in AgentCall.objects.filter(step__run=run)}
     timeline = [(step, calls.get(step.pk)) for step in steps]
     status = 409 if error else 200
-    context = {"run": run, "timeline": timeline, "error": error}
+    context = {
+        "run": run,
+        "timeline": timeline,
+        "error": error,
+        "runner_choices": runner_choices(),
+    }
     return render(request, "web/run_detail.html", context, status=status)
 
 
@@ -55,9 +64,17 @@ def run_merge(request: HttpRequest, run_id: int) -> HttpResponse:
 def ticket_replay(request: HttpRequest, ticket_id: int) -> HttpResponse:
     ticket = get_object_or_404(Ticket, pk=ticket_id)
     try:
-        run = services.replay_ticket(ticket)
+        run = services.replay_ticket(ticket, request.POST.get("runner") or None)
+    except services.UnknownRunnerError:
+        return HttpResponseBadRequest("Neznámá nebo nedostupná varianta agentů.")
     except services.ActiveRunError:
         latest = ticket.runs.order_by("-id").first()
         target = latest.pk if latest else 0
         return run_detail(request, target, error="Ticket už má rozpracovaný běh.")
     return redirect("run_detail", run_id=run.id)
+
+
+def runner_choices() -> list[tuple[str, str]]:
+    """Variants offered for a replay (A/B comparison), labelled as in the model."""
+    labels = dict(Run._meta.get_field("agent_runner").choices or [])
+    return [(value, str(labels.get(value, value))) for value in AVAILABLE_RUNNERS]

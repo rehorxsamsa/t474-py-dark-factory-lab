@@ -39,6 +39,7 @@ class RunOut(BaseModel):
     ticket_id: int
     ticket_title: str
     state: RunState
+    agent_runner: str
     spec: str
     test_file: str
     failed_attempts: int
@@ -122,6 +123,7 @@ def _run_fields(run: Run) -> dict[str, Any]:
         "ticket_id": run.ticket_id,
         "ticket_title": run.ticket.title,
         "state": RunState(run.state),
+        "agent_runner": run.agent_runner,
         "spec": run.spec,
         "test_file": run.test_file,
         "failed_attempts": run.failed_attempts,

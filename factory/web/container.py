@@ -33,6 +33,9 @@ SANDBOX_TIMEOUT_SECONDS = 180  # longer than the sandbox's own 120 s command lim
 # Roles with a real agent in variant A; Reviewer and Validator stay fake until M5.
 API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER)
 
+# Variants that can run right now (fake = scripted, api = variant A).
+AVAILABLE_RUNNERS = ("fake", "api")
+
 _PLANNED = {
     ("AGENT_RUNNER", "sdk"): "milníku 4",
     ("GIT_HOSTING", "gitea"): "milníku 5",
@@ -96,8 +99,9 @@ def build_git_hosting(name: str) -> GitHosting:
     raise _not_yet("GIT_HOSTING", name)
 
 
-def build_orchestrator() -> Orchestrator:
-    runner, workspace = build_agents(settings.AGENT_RUNNER)
+def build_orchestrator(agent_runner: str | None = None) -> Orchestrator:
+    """Orchestrator for a variant; without one, the variant configured in `.env`."""
+    runner, workspace = build_agents(agent_runner or settings.AGENT_RUNNER)
     return Orchestrator(
         runs=DjangoRunRepository(),
         runner=runner,
@@ -107,6 +111,11 @@ def build_orchestrator() -> Orchestrator:
         clock=SystemClock(),
         run_url_template=settings.FACTORY_PUBLIC_URL + "/runs/{run_id}",
     )
+
+
+def orchestrator_for_run(run_id: int) -> Orchestrator:
+    """A run keeps the variant it started with, even if `.env` changes meanwhile."""
+    return build_orchestrator(DjangoRunRepository().get(run_id).agent_runner or None)
 
 
 def run_lock(run_id: int) -> Lock:

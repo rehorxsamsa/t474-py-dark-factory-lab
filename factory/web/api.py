@@ -56,13 +56,20 @@ def get_ticket(request: HttpRequest, ticket_id: int) -> Status[TicketOut] | Stat
     return Status(200, ticket_out(ticket))
 
 
-@api.post("/tickets/{ticket_id}/runs", response={201: RunOut, 404: ErrorOut, 409: ErrorOut})
-def replay_ticket(request: HttpRequest, ticket_id: int) -> Status[RunOut] | Status[ErrorOut]:
+@api.post(
+    "/tickets/{ticket_id}/runs", response={201: RunOut, 404: ErrorOut, 409: ErrorOut, 422: ErrorOut}
+)
+def replay_ticket(
+    request: HttpRequest, ticket_id: int, runner: str | None = None
+) -> Status[RunOut] | Status[ErrorOut]:
+    """Replay a ticket; `?runner=api|sdk` picks the agent variant for an A/B comparison."""
     ticket = Ticket.objects.filter(pk=ticket_id).first()
     if ticket is None:
         return Status(404, TICKET_NOT_FOUND)
     try:
-        snapshot = services.replay_ticket(ticket)
+        snapshot = services.replay_ticket(ticket, runner)
+    except services.UnknownRunnerError:
+        return Status(422, ErrorOut(detail=f"Neznámá nebo nedostupná varianta: {runner}."))
     except services.ActiveRunError:
         return Status(409, ErrorOut(detail="Ticket už má rozpracovaný běh."))
     return Status(201, run_out(Run.objects.select_related("ticket").get(pk=snapshot.id)))

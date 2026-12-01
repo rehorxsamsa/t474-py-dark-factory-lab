@@ -31,6 +31,7 @@ def to_snapshot(run: Run) -> RunSnapshot:
         ticket=ticket_data(run.ticket),
         state=RunState(run.state),
         started_at=run.started_at,
+        agent_runner=run.agent_runner,
         spec=run.spec,
         test_file=run.test_file,
         diff=run.diff,
@@ -49,10 +50,15 @@ def to_snapshot(run: Run) -> RunSnapshot:
 class DjangoRunRepository:
     """Stores runs, steps and agent calls; mirrors the run state onto its ticket."""
 
-    def create(self, ticket_id: int, started_at: datetime) -> RunSnapshot:
+    def create(self, ticket_id: int, started_at: datetime, agent_runner: str) -> RunSnapshot:
         with transaction.atomic():
             ticket = Ticket.objects.select_for_update().get(pk=ticket_id)
-            run = Run.objects.create(ticket=ticket, state=RunState.TRIAGE, started_at=started_at)
+            run = Run.objects.create(
+                ticket=ticket,
+                state=RunState.TRIAGE,
+                started_at=started_at,
+                agent_runner=agent_runner,
+            )
             ticket.status = RunState.TRIAGE.value
             ticket.save(update_fields=["status"])
         return to_snapshot(run)

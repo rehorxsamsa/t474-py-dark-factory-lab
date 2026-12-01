@@ -1,5 +1,6 @@
 import pytest
 from django.test import Client
+from pytest_django.fixtures import Settings
 
 from tests.test_repositories import make_ticket
 from web.container import build_orchestrator
@@ -85,3 +86,34 @@ def test_replay_creates_new_run_only_when_none_is_active(client: Client) -> None
 
 def test_replay_of_unknown_ticket_is_404(client: Client) -> None:
     assert client.post("/api/tickets/999999/runs").status_code == 404
+
+
+def test_replay_records_requested_variant(client: Client, settings: Settings) -> None:
+    settings.ANTHROPIC_API_KEY = (
+        "sk-ant-test-not-a-real-key"  # building clients never calls the API
+    )
+    ticket = make_ticket()
+
+    response = client.post(f"/api/tickets/{ticket.pk}/runs?runner=api")
+
+    assert response.status_code == 201
+    assert response.json()["agent_runner"] == "api"
+    assert Run.objects.get(ticket=ticket).agent_runner == "api"
+
+
+def test_replay_without_variant_uses_configured_one(client: Client) -> None:
+    ticket = make_ticket()
+
+    body = client.post(f"/api/tickets/{ticket.pk}/runs").json()
+
+    assert body["agent_runner"] == "fake"
+
+
+@pytest.mark.parametrize("runner", ["nonsense", "sdk"])
+def test_replay_rejects_unknown_or_unavailable_variant(client: Client, runner: str) -> None:
+    ticket = make_ticket()
+
+    response = client.post(f"/api/tickets/{ticket.pk}/runs?runner={runner}")
+
+    assert response.status_code == 422
+    assert not Run.objects.filter(ticket=ticket).exists()

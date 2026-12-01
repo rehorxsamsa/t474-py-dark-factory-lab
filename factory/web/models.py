@@ -33,6 +33,16 @@ class Run(models.Model):
 
     ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="runs")
     state = models.CharField("stav", max_length=20, choices=[(s.value, s.value) for s in RunState])
+    agent_runner = models.CharField(
+        "varianta agentů",
+        max_length=10,
+        choices=[
+            ("fake", "fake – bez modelu"),
+            ("api", "A – Messages API"),
+            ("sdk", "B – Agent SDK"),
+        ],
+        default="fake",
+    )
     spec = models.TextField("specifikace", blank=True)
     test_file = models.CharField("reprodukční test", max_length=300, blank=True)
     diff = models.TextField("diff", blank=True)

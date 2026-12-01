@@ -6,7 +6,7 @@ from django.db import transaction
 from redis.exceptions import LockError
 
 from config.celery import app
-from web.container import build_orchestrator, run_lock
+from web.container import orchestrator_for_run, run_lock
 
 LOCKED = "locked"
 
@@ -18,7 +18,7 @@ def advance_run(run_id: int) -> str:
     if not lock.acquire(blocking=False):
         return LOCKED
     try:
-        run = build_orchestrator().advance(run_id)
+        run = orchestrator_for_run(run_id).advance(run_id)
     finally:
         # the lock may have expired meanwhile; then there is nothing to release
         with suppress(LockError):

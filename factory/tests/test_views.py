@@ -1,5 +1,6 @@
 import pytest
 from django.test import Client
+from pytest_django.fixtures import Settings
 
 from tests.test_repositories import make_ticket
 from tests.test_runs_api import run_to_pull_request
@@ -92,3 +93,25 @@ def test_replay_from_dashboard(client: Client) -> None:
 
 def test_unknown_run_page_is_404(client: Client) -> None:
     assert client.get("/runs/999999").status_code == 404
+
+
+def test_dashboard_offers_variants_and_replays_with_chosen_one(
+    client: Client, settings: Settings
+) -> None:
+    settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
+    ticket = make_ticket()
+
+    page = client.get("/").content.decode()
+    response = client.post(f"/tickets/{ticket.pk}/replay", {"runner": "api"})
+
+    assert 'value="api"' in page and "A – Messages API" in page
+    assert response.status_code == 302
+    run = Run.objects.get(ticket=ticket)
+    assert run.agent_runner == "api"
+    assert "A – Messages API" in client.get(f"/runs/{run.pk}").content.decode()
+
+
+def test_dashboard_replay_rejects_unknown_variant(client: Client) -> None:
+    ticket = make_ticket()
+
+    assert client.post(f"/tickets/{ticket.pk}/replay", {"runner": "x"}).status_code == 400

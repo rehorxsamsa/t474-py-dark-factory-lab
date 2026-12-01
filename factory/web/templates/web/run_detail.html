@@ -4,7 +4,7 @@
 
 {% block content %}
 <h1 class="h3">Běh #{{ run.pk }} {% include "web/_state.html" with state=run.state %}</h1>
-<p class="text-body-secondary">Ticket #{{ run.ticket.pk }}: {{ run.ticket.title }}</p>
+<p class="text-body-secondary">Ticket #{{ run.ticket.pk }}: {{ run.ticket.title }} · varianta {{ run.get_agent_runner_display }}</p>
 
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 
@@ -69,8 +69,11 @@
 <p>Běh čeká ve frontě na první krok. Obnov stránku za chvíli.</p>
 {% endif %}
 
-<form method="post" action="{% url 'ticket_replay' run.ticket.pk %}">
+<form method="post" action="{% url 'ticket_replay' run.ticket.pk %}" class="d-flex gap-2 align-items-center">
     {% csrf_token %}
-    <button class="btn btn-outline-secondary btn-sm">Spustit ticket znovu (replay)</button>
+    <span class="small text-body-secondary">Spustit ticket znovu (replay) variantou:</span>
+    {% for value, label in runner_choices %}
+    <button class="btn btn-outline-secondary btn-sm" name="runner" value="{{ value }}">{{ label }}</button>
+    {% endfor %}
 </form>
 {% endblock %}

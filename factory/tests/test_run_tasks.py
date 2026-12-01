@@ -115,3 +115,13 @@ def test_api_variant_stand_ins_add_no_usage(settings: Settings) -> None:
         usage = runner.run(role, ctx).usage
         assert usage.total_tokens == 0
         assert usage.cost_usd == 0
+
+
+@pytest.mark.django_db
+def test_run_keeps_its_variant_when_env_changes(eager: None, settings: Settings) -> None:
+    run = build_orchestrator("fake").start(make_ticket().pk, "fake")
+    settings.AGENT_RUNNER = "api"  # without a key, building variant A would fail
+
+    advance_run.delay(run.id).get(timeout=10)
+
+    assert Run.objects.get(pk=run.id).state == "pr_open"

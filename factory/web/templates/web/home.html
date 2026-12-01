@@ -13,13 +13,14 @@
 {% if runs %}
 <table class="table table-sm align-middle">
     <thead>
-    <tr><th>Běh</th><th>Ticket</th><th>Stav</th><th class="text-end">Tokeny</th><th class="text-end">Cena (USD)</th><th>Začátek</th></tr>
+    <tr><th>Běh</th><th>Ticket</th><th>Varianta</th><th>Stav</th><th class="text-end">Tokeny</th><th class="text-end">Cena (USD)</th><th>Začátek</th></tr>
     </thead>
     <tbody>
     {% for run in runs %}
     <tr>
         <td><a href="{% url 'run_detail' run.pk %}">#{{ run.pk }}</a></td>
         <td>{{ run.ticket.title }}</td>
+        <td class="text-nowrap small">{{ run.get_agent_runner_display }}</td>
         <td>{% include "web/_state.html" with state=run.state %}</td>
         <td class="text-end">{{ run.tokens }}</td>
         <td class="text-end">{{ run.cost_usd|floatformat:4 }}</td>
@@ -46,9 +47,14 @@
         <td>{% include "web/_state.html" with state=ticket.status %}</td>
         <td>{{ ticket.created_at|date:"j. n. Y H:i" }}</td>
         <td class="text-end">
-            <form method="post" action="{% url 'ticket_replay' ticket.pk %}" class="d-inline">
+            <form method="post" action="{% url 'ticket_replay' ticket.pk %}" class="d-inline-flex gap-1">
                 {% csrf_token %}
-                <button class="btn btn-sm btn-outline-secondary">{% if ticket.status == "new" %}Spustit{% else %}Spustit znovu{% endif %}</button>
+                <select name="runner" class="form-select form-select-sm w-auto" aria-label="Varianta agentů">
+                    {% for value, label in runner_choices %}
+                    <option value="{{ value }}"{% if value == default_runner %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-outline-secondary text-nowrap">{% if ticket.status == "new" %}Spustit{% else %}Spustit znovu{% endif %}</button>
             </form>
         </td>
     </tr>
