@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="utf-8">
+    <title>Malý e-shop</title>
+</head>
+<body>
+<h1>Malý e-shop</h1>
+<table border="1" cellpadding="4">
+    <tr><th>Produkt</th><th>Cena bez DPH</th><th>Skladem</th></tr>
+    {% for p in products %}
+    <tr><td>{{ p.name }}</td><td>{{ p.price }} Kč</td><td>{{ p.stock }}</td></tr>
+    {% endfor %}
+</table>
+<p>API: <code>/api/products</code>, <code>/api/cart</code>, <code>/api/orders</code></p>
+</body>
+</html>

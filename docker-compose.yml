@@ -77,6 +77,14 @@ services:
       retries: 20
     restart: unless-stopped
 
+  target-shop:
+    build: ./target-shop
+    image: t474-target-shop
+    container_name: target-shop-t474
+    volumes:
+      - ./target-shop:/app
+    restart: unless-stopped
+
   adminer:
     image: adminer
     container_name: adminer-t474
