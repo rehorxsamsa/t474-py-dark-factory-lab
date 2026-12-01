@@ -4,8 +4,13 @@ import os
 from decimal import Decimal
 from pathlib import Path
 
+import django_stubs_ext
+
 from config.env import env_bool, env_decimal, env_int, env_str, require_env
 from core.limits import RunLimits
+
+# Lets generic Django classes (e.g. ModelForm[Ticket]) be subscripted at runtime.
+django_stubs_ext.monkeypatch()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 

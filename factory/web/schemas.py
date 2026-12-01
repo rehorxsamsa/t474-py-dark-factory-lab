@@ -1,11 +1,14 @@
-"""Pydantic v2 schemas of the REST API."""
+"""Pydantic v2 schemas of the REST API and their builders from Django models."""
 
 from datetime import datetime
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from core.run_machine import RunState
 from core.tickets import TicketStatus
+from web.models import AgentCall, Run, Step, Ticket
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -21,8 +24,6 @@ class TicketIn(BaseModel):
 
 
 class TicketOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     title: str
     description: str
@@ -30,6 +31,57 @@ class TicketOut(BaseModel):
     expected_behavior: str
     status: TicketStatus
     created_at: datetime
+    latest_run_id: int | None
+
+
+class RunOut(BaseModel):
+    id: int
+    ticket_id: int
+    ticket_title: str
+    state: RunState
+    spec: str
+    test_file: str
+    failed_attempts: int
+    review_rounds: int
+    holdout_failures: int
+    tokens: int
+    cost_usd: Decimal
+    pr_number: int | None
+    pr_url: str
+    end_reason: str
+    started_at: datetime
+    finished_at: datetime | None
+
+
+class AgentCallOut(BaseModel):
+    role: str
+    prompt: str
+    tools: list[str]
+    output: str
+    summary: str
+    result: dict[str, Any]
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal
+    duration_ms: int
+
+
+class StepOut(BaseModel):
+    id: int
+    role: str
+    actor: str
+    attempt: int
+    state_before: str
+    state_after: str
+    outcome: str
+    note: str
+    started_at: datetime
+    finished_at: datetime
+    agent_call: AgentCallOut | None
+
+
+class RunDetailOut(RunOut):
+    steps: list[StepOut]
 
 
 class CheckOut(BaseModel):
@@ -45,3 +97,83 @@ class HealthOut(BaseModel):
 
 class ErrorOut(BaseModel):
     detail: str
+
+
+# --- builders ------------------------------------------------------------------
+
+
+def ticket_out(ticket: Ticket) -> TicketOut:
+    latest = ticket.runs.order_by("-id").values_list("id", flat=True).first()
+    return TicketOut(
+        id=ticket.pk,
+        title=ticket.title,
+        description=ticket.description,
+        steps_to_reproduce=ticket.steps_to_reproduce,
+        expected_behavior=ticket.expected_behavior,
+        status=TicketStatus(ticket.status),
+        created_at=ticket.created_at,
+        latest_run_id=latest,
+    )
+
+
+def _run_fields(run: Run) -> dict[str, Any]:
+    return {
+        "id": run.pk,
+        "ticket_id": run.ticket_id,
+        "ticket_title": run.ticket.title,
+        "state": RunState(run.state),
+        "spec": run.spec,
+        "test_file": run.test_file,
+        "failed_attempts": run.failed_attempts,
+        "review_rounds": run.review_rounds,
+        "holdout_failures": run.holdout_failures,
+        "tokens": run.tokens,
+        "cost_usd": run.cost_usd,
+        "pr_number": run.pr_number,
+        "pr_url": run.pr_url,
+        "end_reason": run.end_reason,
+        "started_at": run.started_at,
+        "finished_at": run.finished_at,
+    }
+
+
+def run_out(run: Run) -> RunOut:
+    return RunOut(**_run_fields(run))
+
+
+def _agent_call_out(call: AgentCall) -> AgentCallOut:
+    return AgentCallOut(
+        role=call.role,
+        prompt=call.prompt,
+        tools=list(call.tools),
+        output=call.output,
+        summary=call.summary,
+        result=dict(call.result),
+        input_tokens=call.input_tokens,
+        output_tokens=call.output_tokens,
+        cost_usd=call.cost_usd,
+        duration_ms=call.duration_ms,
+    )
+
+
+def _step_out(step: Step, calls: dict[int, AgentCall]) -> StepOut:
+    call = calls.get(step.pk)
+    return StepOut(
+        id=step.pk,
+        role=step.role,
+        actor=step.actor,
+        attempt=step.attempt,
+        state_before=step.state_before,
+        state_after=step.state_after,
+        outcome=step.outcome,
+        note=step.note,
+        started_at=step.started_at,
+        finished_at=step.finished_at,
+        agent_call=_agent_call_out(call) if call else None,
+    )
+
+
+def run_detail_out(run: Run) -> RunDetailOut:
+    steps = list(run.steps.all())
+    calls = {call.step_id: call for call in AgentCall.objects.filter(step__run=run)}
+    return RunDetailOut(**_run_fields(run), steps=[_step_out(s, calls) for s in steps])

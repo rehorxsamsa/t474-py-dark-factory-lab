@@ -11,6 +11,7 @@ dependencies = [
     "redis>=5",
     "psycopg[binary]>=3.2",
     "python-statemachine>=3.2",
+    "django-stubs-ext>=5.2",
 ]
 
 [dependency-groups]

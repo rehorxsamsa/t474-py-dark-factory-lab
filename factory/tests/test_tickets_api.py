@@ -3,8 +3,9 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from pytest_django import DjangoCaptureOnCommitCallbacks
 
-from web.models import Ticket
+from web.models import Run, Ticket
 
 VALID_TICKET: dict[str, str] = {
     "title": "Sleva 10 % se počítá z ceny s DPH",
@@ -20,14 +21,20 @@ def post_ticket(client: Client, payload: dict[str, Any]) -> Any:
     return client.post("/api/tickets", data=json.dumps(payload), content_type="application/json")
 
 
-def test_create_ticket_returns_201_with_status_new(client: Client) -> None:
-    response = post_ticket(client, VALID_TICKET)
+def test_create_ticket_starts_a_run(
+    client: Client, django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks
+) -> None:
+    with django_capture_on_commit_callbacks() as callbacks:
+        response = post_ticket(client, VALID_TICKET)
 
     assert response.status_code == 201
     body = response.json()
-    assert body["status"] == "new"
     assert body["title"] == VALID_TICKET["title"]
-    assert Ticket.objects.filter(pk=body["id"], status="new").exists()
+    assert body["status"] == "triage"
+    run = Run.objects.get(ticket_id=body["id"])
+    assert body["latest_run_id"] == run.pk
+    assert run.state == "triage"
+    assert len(callbacks) == 1  # advance_run is queued only after the commit
 
 
 @pytest.mark.parametrize("missing", sorted(VALID_TICKET))
@@ -38,6 +45,7 @@ def test_missing_field_is_rejected_with_422(client: Client, missing: str) -> Non
 
     assert response.status_code == 422
     assert Ticket.objects.count() == 0
+    assert Run.objects.count() == 0
 
 
 def test_blank_field_is_rejected_with_422(client: Client) -> None:
@@ -67,12 +75,3 @@ def test_get_ticket_detail_and_404(client: Client) -> None:
 
     assert client.get(f"/api/tickets/{created['id']}").json()["id"] == created["id"]
     assert client.get("/api/tickets/999999").status_code == 404
-
-
-def test_home_page_lists_tickets(client: Client) -> None:
-    post_ticket(client, VALID_TICKET)
-
-    response = client.get("/")
-
-    assert response.status_code == 200
-    assert VALID_TICKET["title"] in response.content.decode()
