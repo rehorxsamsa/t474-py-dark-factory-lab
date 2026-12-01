@@ -1,7 +1,9 @@
+from decimal import Decimal
+
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_bool, require_env
+from config.env import env_bool, env_decimal, env_int, env_str, require_env
 from core.tickets import TicketStatus
 
 
@@ -27,3 +29,17 @@ def test_terminal_states() -> None:
     terminal = {status for status in TicketStatus if status.is_terminal}
 
     assert terminal == {TicketStatus.MERGED, TicketStatus.REJECTED, TicketStatus.ESCALATED}
+
+
+def test_env_int_and_decimal() -> None:
+    assert env_int("N", 3, {}) == 3
+    assert env_int("N", 3, {"N": " 7 "}) == 7
+    assert env_decimal("D", Decimal("1"), {"D": "2.50"}) == Decimal("2.50")
+    assert env_str("S", "x", {"S": "  "}) == "x"
+
+
+@pytest.mark.parametrize(("helper", "raw"), [(env_int, "tři"), (env_decimal, "pět dolarů")])
+def test_env_numbers_reject_garbage(helper: object, raw: str) -> None:
+    assert callable(helper)
+    with pytest.raises(ImproperlyConfigured, match="X"):
+        helper("X", 0, {"X": raw})

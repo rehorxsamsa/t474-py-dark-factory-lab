@@ -1,9 +1,11 @@
 """Django settings – every deployment-specific value comes from the environment."""
 
 import os
+from decimal import Decimal
 from pathlib import Path
 
-from config.env import env_bool, require_env
+from config.env import env_bool, env_decimal, env_int, env_str, require_env
+from core.limits import RunLimits
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -67,3 +69,18 @@ REDIS_URL = require_env("REDIS_URL")
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+
+# --- Factory ---
+# Agent runner: fake (scripted, no model) | api (variant A, M3) | sdk (variant B, M4)
+AGENT_RUNNER = env_str("AGENT_RUNNER", "fake")
+# Git hosting: fake (in memory) | gitea (M5)
+GIT_HOSTING = env_str("GIT_HOSTING", "fake")
+FACTORY_PUBLIC_URL = env_str("FACTORY_PUBLIC_URL", "http://localhost:8080").rstrip("/")
+
+RUN_LIMITS = RunLimits(
+    max_attempts_per_step=env_int("RUN_MAX_ATTEMPTS", 3),
+    max_review_rounds=env_int("RUN_MAX_REVIEW_ROUNDS", 3),
+    max_tokens=env_int("RUN_MAX_TOKENS", 500_000),
+    max_seconds=env_int("RUN_MAX_SECONDS", 1800),
+    max_cost_usd=env_decimal("RUN_MAX_COST_USD", Decimal("5.00")),
+)
