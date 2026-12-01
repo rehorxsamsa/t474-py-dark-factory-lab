@@ -137,18 +137,31 @@ def build_git_hosting(name: str) -> GitHosting:
     if name == "fake":
         return FakeGitHosting()
     if name == "gitea":
-        http = httpx.Client(
-            base_url=settings.GITEA_URL.rstrip("/") + "/api/v1",
-            auth=(settings.GITEA_USER, settings.GITEA_PASSWORD),
-            timeout=30,
+        api = settings.GITEA_URL.rstrip("/") + "/api/v1"
+        maintainer = httpx.Client(
+            base_url=api, auth=(settings.GITEA_USER, settings.GITEA_PASSWORD), timeout=30
         )
+        token = bot_token(Path(settings.GITEA_BOT_TOKEN_FILE))
+        bot = httpx.Client(base_url=api, headers={"Authorization": f"token {token}"}, timeout=30)
         return GiteaHosting(
-            http,
+            bot,
             settings.GITEA_REPO,
             internal_url=settings.GITEA_URL,
             public_url=settings.GITEA_PUBLIC_URL,
+            merge_http=maintainer,
         )
     raise _unknown("GIT_HOSTING", name)
+
+
+def bot_token(path: Path) -> str:
+    """The Integrator works as factory-bot (no admin rights); gitea-init writes its token."""
+    try:
+        token = path.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise ImproperlyConfigured(f"Chybí token robota Gitea ({path}): {exc}") from exc
+    if not token:
+        raise ImproperlyConfigured(f"Token robota Gitea ({path}) je prázdný.")
+    return token
 
 
 def build_orchestrator(

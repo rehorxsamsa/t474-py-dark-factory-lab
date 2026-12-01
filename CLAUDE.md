@@ -114,7 +114,8 @@ t474-py-dark-factory-lab/
 | `agent-runner` | `agent-runner-t474` | — (jen interní síť; Claude Agent SDK, má API klíč, nemá shell) |
 | `staging` | `staging-t474` | — (jen interní síť; e-shop na 8000, řízení nasazení na 9000) |
 | `egress` | `egress-t474` | — (CONNECT proxy na 3128; jediná cesta ven, allowlist `api.anthropic.com:443`) |
+| `ci` | `ci-t474` | — (Gitea Actions runner v host režimu, bez Docker socketu, jen interní síť) |
 | `adminer` | `adminer-t474` | 8081 |
 | `target-shop` | `target-shop-t474` | — (jen testy a zdroj) |
 
-Služba `ci` (Gitea Actions) a chráněná `main` přibudou v M6.
+Gitea: robot `factory-bot` (Integrátor, bez admin práv), chráněná `main` (merge jen správce `factory` se zelenou CI), CI workflow v `target-shop/.gitea/workflows/ci.yml`.

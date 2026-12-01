@@ -22,9 +22,13 @@ class GiteaHosting:
         base_branch: str = "main",
         internal_url: str = "",
         public_url: str = "",
+        merge_http: httpx.Client | None = None,
     ) -> None:
-        """`http` points at `<gitea>/api/v1` with credentials; `repository` is `owner/name`."""
+        """`http` points at `<gitea>/api/v1` with the bot's token (branches, pull requests);
+        `merge_http` with the maintainer's credentials – only the human gate merges into main.
+        `repository` is `owner/name`."""
         self._http = http
+        self._merge_http = merge_http or http
         self._repo = repository
         self._base = base_branch
         self._internal_url = internal_url.rstrip("/")
@@ -62,11 +66,19 @@ class GiteaHosting:
         return CiStatus.PENDING
 
     def merge(self, pr: PullRequest) -> None:
-        self._call(
+        """Human gate: merge only with green CI (the protected main enforces it too)."""
+        status = self.ci_status(pr)
+        if status is not CiStatus.SUCCESS:
+            raise GitHostingError(
+                f"CI pull requestu #{pr.number} ještě není zelená ({status.value})."
+            )
+        response = self._send(
             "POST",
             f"/repos/{self._repo}/pulls/{pr.number}/merge",
             {"Do": "merge", "delete_branch_after_merge": True},
+            client=self._merge_http,
         )
+        self._raise_for(response)
 
     # --- internals -----------------------------------------------------------------
 
@@ -105,10 +117,15 @@ class GiteaHosting:
         return body
 
     def _send(
-        self, method: str, path: str, payload: Any, params: dict[str, str] | None = None
+        self,
+        method: str,
+        path: str,
+        payload: Any,
+        params: dict[str, str] | None = None,
+        client: httpx.Client | None = None,
     ) -> httpx.Response:
         try:
-            return self._http.request(method, path, json=payload, params=params)
+            return (client or self._http).request(method, path, json=payload, params=params)
         except httpx.HTTPError as exc:
             raise GitHostingError(f"Gitea je nedostupná: {exc}") from exc
 

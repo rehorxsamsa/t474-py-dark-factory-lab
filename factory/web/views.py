@@ -1,14 +1,15 @@
 """Server-rendered pages of the dashboard."""
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from core.git_hosting import GitHostingError
+from core.git_hosting import GitHostingError, PullRequest
 from core.run_machine import InvalidTransitionError
 from web import services
-from web.container import AVAILABLE_RUNNERS
+from web.container import AVAILABLE_RUNNERS, build_git_hosting
 from web.forms import TicketForm
 from web.models import AgentCall, Run, Ticket
 
@@ -44,6 +45,7 @@ def run_detail(request: HttpRequest, run_id: int, error: str = "") -> HttpRespon
         "timeline": timeline,
         "error": error,
         "runner_choices": runner_choices(),
+        "ci_status": ci_status_of(run),
     }
     return render(request, "web/run_detail.html", context, status=status)
 
@@ -78,3 +80,14 @@ def runner_choices() -> list[tuple[str, str]]:
     """Variants offered for a replay (A/B comparison), labelled as in the model."""
     labels = dict(Run._meta.get_field("agent_runner").choices or [])
     return [(value, str(labels.get(value, value))) for value in AVAILABLE_RUNNERS]
+
+
+def ci_status_of(run: Run) -> str | None:
+    """CI state of an open pull request in Gitea, for the dashboard; None when not applicable."""
+    if run.state != "pr_open" or run.pr_number is None or run.pr_url.startswith("fake://"):
+        return None
+    pr = PullRequest(number=run.pr_number, url=run.pr_url, branch=run.pr_branch)
+    try:
+        return build_git_hosting("gitea").ci_status(pr).value
+    except (GitHostingError, ImproperlyConfigured):
+        return "unknown"

@@ -1,0 +1,27 @@
+# CI e-shopu (Gitea Actions). Běží na runneru ci-t474 v host režimu (bez Dockeru),
+# v interní síti továrny – proto se klonuje z http://gitea:3000.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: host
+    steps:
+      - name: Checkout
+        run: |
+          git clone -q "http://gitea:3000/${{ github.repository }}.git" src
+          cd src
+          git fetch -q origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+      - name: pytest
+        run: cd src && python -m pytest -q -p no:cacheprovider
+      - name: ruff check
+        run: cd src && ruff check --no-cache shop tests
+      - name: mypy (informativně – legacy kód má chyby typů už v původním stavu)
+        run: |
+          cd src
+          mypy --cache-dir /dev/null --ignore-missing-imports shop || echo "mypy – chyby jen informativně"

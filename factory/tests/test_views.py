@@ -115,3 +115,26 @@ def test_dashboard_replay_rejects_unknown_variant(client: Client) -> None:
     ticket = make_ticket()
 
     assert client.post(f"/tickets/{ticket.pk}/replay", {"runner": "x"}).status_code == 400
+
+
+def test_run_detail_shows_ci_state_of_gitea_pr(
+    client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core.git_hosting import CiStatus, FakeGitHosting
+    from web import views
+
+    run_id = run_to_pull_request()
+    Run.objects.filter(pk=run_id).update(pr_url="http://localhost:3000/factory/target-shop/pulls/1")
+    monkeypatch.setattr(
+        views, "build_git_hosting", lambda name: FakeGitHosting(ci=CiStatus.PENDING)
+    )
+
+    page = client.get(f"/runs/{run_id}").content.decode()
+
+    assert "CI:" in page and "běží" in page
+
+
+def test_run_detail_hides_ci_for_fake_pr(client: Client) -> None:
+    run_id = run_to_pull_request()
+
+    assert "CI:" not in client.get(f"/runs/{run_id}").content.decode()

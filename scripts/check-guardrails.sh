@@ -9,8 +9,8 @@
 set -u
 
 PROJECT="t474-py-dark-factory-lab"
-HARDENED="agent-sandbox-t474 agent-runner-t474 staging-t474 egress-t474"
-INTERNAL_ONLY="agent-sandbox-t474 agent-runner-t474 staging-t474 worker-t474 db-t474 redis-t474"
+HARDENED="agent-sandbox-t474 agent-runner-t474 staging-t474 egress-t474 ci-t474"
+INTERNAL_ONLY="agent-sandbox-t474 agent-runner-t474 staging-t474 ci-t474 worker-t474 db-t474 redis-t474"
 KEY_ALLOWED="factory-t474 worker-t474 agent-runner-t474"
 failures=0
 

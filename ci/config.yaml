@@ -1,0 +1,14 @@
+# act_runner: jen host režim (žádný Docker socket), jedna úloha naráz.
+log:
+  level: info
+runner:
+  file: /data/.runner
+  capacity: 1
+  timeout: 15m
+  fetch_interval: 2s
+  labels:
+    - "host:host"
+cache:
+  enabled: false
+host:
+  workdir_parent: /data/work

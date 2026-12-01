@@ -1,0 +1,14 @@
+[project]
+name = "ci-runner"
+version = "0.1.0"
+description = "Dark Factory Lab – nástroje pro CI e-shopu (Gitea Actions runner v host režimu)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "flask>=3.1",
+    "pytest>=8",
+    "ruff>=0.11",
+    "mypy>=1.15",
+]
+
+[tool.uv]
+package = false

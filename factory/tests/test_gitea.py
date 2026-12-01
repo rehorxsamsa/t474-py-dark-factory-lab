@@ -160,3 +160,32 @@ def test_pull_request_link_uses_public_address(gitea: FakeGitea) -> None:
     pr = git.open_pull_request("factory/run-3", "t", "b")
 
     assert pr.url == "http://localhost:3000/factory/target-shop/pulls/3"
+
+
+@pytest.mark.parametrize("state", ["pending", "failure", ""])
+def test_merge_is_refused_without_green_ci(gitea: FakeGitea, state: str) -> None:
+    gitea.status = {"state": state}
+
+    with pytest.raises(GitHostingError, match="ještě není zelená"):
+        hosting(gitea).merge(PullRequest(7, "u", "factory/run-5"))
+
+    assert gitea.bodies("POST", "/merge") == []
+
+
+def test_bot_publishes_and_maintainer_merges(gitea: FakeGitea) -> None:
+    maintainer = FakeGitea()
+    bot_http = httpx.Client(
+        base_url="http://gitea:3000/api/v1", transport=httpx.MockTransport(gitea)
+    )
+    maintainer_http = httpx.Client(
+        base_url="http://gitea:3000/api/v1", transport=httpx.MockTransport(maintainer)
+    )
+    git = GiteaHosting(bot_http, "factory/target-shop", merge_http=maintainer_http)
+
+    git.publish_branch("factory/run-5", [FileChange("shop/a.py", b"x")], "m")
+    git.merge(PullRequest(7, "u", "factory/run-5"))
+
+    assert gitea.bodies("POST", "/contents") and not gitea.bodies("POST", "/merge")
+    assert maintainer.bodies("POST", "/merge") == [
+        {"Do": "merge", "delete_branch_after_merge": True}
+    ]

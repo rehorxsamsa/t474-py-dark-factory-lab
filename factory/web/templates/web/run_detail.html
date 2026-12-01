@@ -19,7 +19,12 @@
 
 {% if run.state == "pr_open" %}
 <div class="alert alert-success d-flex justify-content-between align-items-center">
-    <div>Pull request <a href="{{ run.pr_url }}">#{{ run.pr_number }}</a> čeká na schválení člověkem.</div>
+    <div>
+        Pull request <a href="{{ run.pr_url }}">#{{ run.pr_number }}</a> čeká na schválení člověkem.
+        {% if ci_status %}
+        CI: {% if ci_status == "success" %}<span class="badge text-bg-success">zelená</span>{% elif ci_status == "failure" %}<span class="badge text-bg-danger">selhala</span>{% elif ci_status == "pending" %}<span class="badge text-bg-warning">běží</span>{% else %}<span class="badge text-bg-secondary">neznámý stav</span>{% endif %}
+        {% endif %}
+    </div>
     <form method="post" action="{% url 'run_merge' run.pk %}">
         {% csrf_token %}
         <button class="btn btn-success">Schválit a mergnout</button>

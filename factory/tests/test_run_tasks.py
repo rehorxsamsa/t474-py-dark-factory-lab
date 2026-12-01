@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
@@ -10,12 +11,14 @@ from core.composite_runner import CompositeRunner
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting
 from core.workspace import FakeWorkspace
+from runners.gitea import GiteaHosting
 from runners.sandbox_client import SandboxClient
 from runners.validator import HoldoutValidator
 from tasks.runs import LOCKED, advance_run
 from tests.test_repositories import make_ticket
 from web.container import (
     API_ROLES,
+    bot_token,
     build_agents,
     build_git_hosting,
     build_orchestrator,
@@ -144,3 +147,22 @@ def test_fake_agents_never_publish_to_real_gitea(settings: Settings) -> None:
     orchestrator = build_orchestrator("fake")
 
     assert isinstance(orchestrator._git, FakeGitHosting)
+
+
+def test_gitea_hosting_uses_bot_token_from_file(settings: Settings, tmp_path: Path) -> None:
+    token_file = tmp_path / "gitea-bot-token"
+    token_file.write_text("abc123\n")
+    settings.GITEA_BOT_TOKEN_FILE = str(token_file)
+
+    assert bot_token(token_file) == "abc123"
+    assert isinstance(build_git_hosting("gitea"), GiteaHosting)
+
+
+@pytest.mark.parametrize("content", [None, "  \n"])
+def test_missing_or_empty_bot_token_is_a_clear_error(tmp_path: Path, content: str | None) -> None:
+    token_file = tmp_path / "token"
+    if content is not None:
+        token_file.write_text(content)
+
+    with pytest.raises(ImproperlyConfigured, match="robota Gitea"):
+        bot_token(token_file)

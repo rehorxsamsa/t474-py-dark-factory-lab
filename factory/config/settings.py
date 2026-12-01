@@ -114,3 +114,4 @@ GITEA_PUBLIC_URL = env_str("GITEA_PUBLIC_URL", "http://localhost:3000")  # links
 GITEA_USER = env_str("GITEA_USER", "factory")
 GITEA_PASSWORD = os.environ.get("GITEA_PASSWORD", "")
 GITEA_REPO = env_str("GITEA_REPO", f"{GITEA_USER}/target-shop")
+GITEA_BOT_TOKEN_FILE = env_str("GITEA_BOT_TOKEN_FILE", "/secrets/gitea-bot-token")

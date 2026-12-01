@@ -32,6 +32,7 @@ x-factory-env: &factory-env
   GITEA_URL: http://gitea:3000
   GITEA_USER: ${GITEA_USER:-factory}
   GITEA_PASSWORD: ${GITEA_PASSWORD:-factory-demo-pass}
+  GITEA_BOT_TOKEN_FILE: /secrets/gitea-bot-token
   # Model API jen přes egress proxy; interní služby (http://) proxy nepoužívají.
   HTTPS_PROXY: http://egress:3128
   NO_PROXY: localhost,127.0.0.1,agent-sandbox,agent-runner,staging,gitea,db,redis,egress
@@ -51,6 +52,7 @@ services:
       - ./factory:/app
       - ./prompts:/prompts:ro
       - ./holdout:/holdout:ro
+      - gitea-secrets:/secrets:ro
     depends_on:
       db:
         condition: service_healthy
@@ -69,6 +71,7 @@ services:
       - ./factory:/app
       - ./prompts:/prompts:ro
       - ./holdout:/holdout:ro
+      - gitea-secrets:/secrets:ro
     depends_on:
       factory:
         condition: service_started
@@ -118,6 +121,7 @@ services:
       GITEA__server__DISABLE_SSH: "true"
       GITEA__service__DISABLE_REGISTRATION: "true"
       GITEA__repository__DEFAULT_BRANCH: main
+      GITEA__actions__ENABLED: "true"
     ports:
       - "3000:3000"
     volumes:
@@ -134,7 +138,6 @@ services:
     image: gitea/gitea:1
     container_name: gitea-init-t474
     networks: [backend]
-    user: "1000:1000"
     entrypoint: ["/bin/sh", "/init/gitea-init.sh"]
     environment:
       GITEA_USER: ${GITEA_USER:-factory}
@@ -144,6 +147,7 @@ services:
       - gitea-data:/data
       - ./gitea/gitea-init.sh:/init/gitea-init.sh:ro
       - ./target-shop:/seed/target-shop:ro
+      - gitea-secrets:/secrets
     depends_on:
       gitea:
         condition: service_healthy
@@ -252,6 +256,31 @@ services:
       - db
     restart: unless-stopped
 
+  # CI e-shopu: Gitea Actions runner v host režimu (bez Docker socketu), jen interní síť.
+  # Spouští kód z pull requestů, proto je zpřísněný stejně jako kontejnery agentů.
+  ci:
+    build: ./ci
+    image: t474-ci
+    container_name: ci-t474
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/ci
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    networks: [backend]
+    volumes:
+      - ./ci:/app:ro
+      - gitea-secrets:/secrets:ro
+      - ci-data:/data
+    depends_on:
+      gitea-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   # Jediná cesta ven: CONNECT proxy s allowlistem (výchozí jen api.anthropic.com:443).
   egress:
     build: ./egress
@@ -284,3 +313,5 @@ volumes:
   db-data:
   gitea-data:
   sandbox-work:
+  gitea-secrets:
+  ci-data:
