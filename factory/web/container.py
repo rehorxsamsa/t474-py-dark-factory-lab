@@ -14,7 +14,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from redis.lock import Lock
 
-from core.agents import AgentRole, AgentRunner
+from core.agents import AgentRole, AgentRunner, Usage
 from core.composite_runner import CompositeRunner
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting, GitHosting
@@ -83,7 +83,9 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
     if name == "api":
         sandbox = build_sandbox_client()
         api = build_api_runner(sandbox)
-        runner = CompositeRunner({role: api for role in API_ROLES}, default=FakeAgentRunner())
+        # Stand-ins for roles without a real agent yet must not add made-up usage to real runs.
+        stand_in = FakeAgentRunner(usage=Usage())
+        runner = CompositeRunner({role: api for role in API_ROLES}, default=stand_in)
         return runner, sandbox
     raise _not_yet("AGENT_RUNNER", name)
 
