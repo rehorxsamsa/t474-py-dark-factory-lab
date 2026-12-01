@@ -36,6 +36,21 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  worker:
+    build: ./factory
+    image: t474-factory
+    container_name: worker-t474
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+    environment: *factory-env
+    volumes:
+      - ./factory:/app
+    depends_on:
+      factory:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   db:
     image: postgres:16
     container_name: db-t474
