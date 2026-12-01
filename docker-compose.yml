@@ -135,6 +135,24 @@ services:
       - ./target-shop:/app
     restart: unless-stopped
 
+  # Varianta A: pracovní kopie repa pro každý běh a allowlist nástrojů podle role.
+  # Záměrně bez API klíče a bez přístupu k holdout/ (kontejnery a sítě zpřísní M6).
+  agent-sandbox:
+    build: ./agent-sandbox
+    image: t474-agent-sandbox
+    container_name: agent-sandbox-t474
+    environment:
+      TARGET_REPO_URL: http://gitea:3000/${GITEA_USER:-factory}/target-shop.git
+      SANDBOX_ROOT: /work
+      SANDBOX_COMMAND_TIMEOUT: "120"
+    volumes:
+      - ./agent-sandbox:/app
+      - sandbox-work:/work
+    depends_on:
+      gitea-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   adminer:
     image: adminer
     container_name: adminer-t474
@@ -149,3 +167,4 @@ services:
 volumes:
   db-data:
   gitea-data:
+  sandbox-work:
