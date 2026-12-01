@@ -32,13 +32,17 @@ Cílový e-shop má vlastní testy. Jeho chyby jsou záměrné a seznam je v `do
 docker compose run --rm target-shop pytest
 ```
 
-Sandbox agentů (varianta A, od M3) se ověřuje stejnými kontrolami:
+Sandbox agentů (varianta A, od M3) a runner varianty B (od M4) se ověřují stejnými kontrolami:
 
 ```bash
 docker compose exec agent-sandbox pytest
 docker compose exec agent-sandbox mypy --strict .
 docker compose exec agent-sandbox ruff check .
 docker compose exec agent-sandbox ruff format --check .
+docker compose exec agent-runner pytest
+docker compose exec agent-runner mypy --strict .
+docker compose exec agent-runner ruff check .
+docker compose exec agent-runner ruff format --check .
 ```
 
 Python, `uv`, pytest ani ruff se na hostiteli neinstalují — vše běží v kontejnerech.
@@ -87,7 +91,8 @@ t474-py-dark-factory-lab/
 | `gitea` | `gitea-t474` | 3000 |
 | `gitea-init` | `gitea-init-t474` | — (jednorázová inicializace) |
 | `agent-sandbox` | `agent-sandbox-t474` | — (jen interní síť, bez API klíče) |
+| `agent-runner` | `agent-runner-t474` | — (jen interní síť; Claude Agent SDK, má API klíč, nemá shell) |
 | `adminer` | `adminer-t474` | 8081 |
 | `target-shop` | `target-shop-t474` | — (jen testy a zdroj) |
 
-Další služby (`agent-runner`, `ci`, `staging`) přibývají v pozdějších milnících.
+Další služby (`ci`, `staging`) přibývají v pozdějších milnících.

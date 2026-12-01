@@ -160,6 +160,23 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # Varianta B: agent nad Claude Agent SDK za interním POST /run. Pracuje ve sdílené
+  # pracovní kopii; pytest/ruff/mypy spouští přes agent-sandbox (bez API klíče).
+  agent-runner:
+    build: ./agent-runner
+    image: t474-agent-runner
+    container_name: agent-runner-t474
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SANDBOX_URL: http://agent-sandbox:8000
+      SANDBOX_ROOT: /work
+    volumes:
+      - ./agent-runner:/app
+      - sandbox-work:/work
+    depends_on:
+      - agent-sandbox
+    restart: unless-stopped
+
   adminer:
     image: adminer
     container_name: adminer-t474
