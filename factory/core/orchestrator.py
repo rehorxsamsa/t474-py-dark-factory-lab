@@ -14,6 +14,7 @@ from core.git_hosting import GitHosting, GitHostingError
 from core.limits import LimitGuard, RunUsage
 from core.run_machine import InvalidTransitionError, RunEvent, RunState, next_state
 from core.runs import Clock, RunRepository, RunSnapshot, StepRecord
+from core.workspace import Workspace, WorkspaceError
 
 STATE_ROLES: dict[RunState, AgentRole] = {
     RunState.TRIAGE: AgentRole.TRIAGE,
@@ -52,6 +53,7 @@ class Orchestrator:
         runs: RunRepository,
         runner: AgentRunner,
         git: GitHosting,
+        workspace: Workspace,
         guard: LimitGuard,
         clock: Clock,
         run_url_template: str = "/runs/{run_id}",
@@ -59,6 +61,7 @@ class Orchestrator:
         self._runs = runs
         self._runner = runner
         self._git = git
+        self._workspace = workspace
         self._guard = guard
         self._clock = clock
         self._run_url_template = run_url_template
@@ -115,8 +118,9 @@ class Orchestrator:
             feedback=run.feedback,
         )
         try:
+            self._workspace.prepare(run.id)
             return self._runner.run(role, ctx)
-        except Exception as exc:  # a crashing agent is just a failed attempt
+        except Exception as exc:  # a crashing agent or workspace is just a failed attempt
             return AgentResult(outcome=AgentOutcome.FAILED, summary=f"{type(exc).__name__}: {exc}")
 
     def _interpret(self, run: RunSnapshot, result: AgentResult) -> _Decision:
@@ -134,28 +138,10 @@ class Orchestrator:
                 return _Decision(RunEvent.ESCALATE, replace(run, end_reason=reason), reason)
 
             case RunState.REPRODUCING, AgentOutcome.TEST_RED:
-                if result.test_file and result.test_failed_on_original:
-                    note = f"Červený test {result.test_file} dokazuje chybu."
-                    return _Decision(
-                        RunEvent.TEST_RED, replace(run, test_file=result.test_file), note
-                    )
-                return _Decision(
-                    None,
-                    run,
-                    "Test-first: chybí test, který na původním kódu selhává.",
-                )
+                return self._check_red_test(run, result.test_file.strip())
 
             case RunState.FIXING, AgentOutcome.PATCH_READY:
-                touched = [path for path in result.changed_files if is_test_path(path)]
-                if touched:
-                    return _Decision(
-                        None,
-                        run,
-                        f"Programátor nesmí měnit testy, patch vrácen: {', '.join(touched)}.",
-                    )
-                return _Decision(
-                    RunEvent.PATCH_READY, replace(run, diff=result.diff), "Patch připraven."
-                )
+                return self._check_patch(run)
 
             case RunState.REVIEWING, AgentOutcome.APPROVED:
                 return _Decision(RunEvent.APPROVED, run, "Recenzent schválil změnu.")
@@ -189,6 +175,45 @@ class Orchestrator:
 
         detail = f": {result.summary}" if result.summary else ""
         return _Decision(None, run, f"Neúspěšný pokus ({outcome.value}){detail}")
+
+    def _check_red_test(self, run: RunSnapshot, test_file: str) -> _Decision:
+        """Test-first (FR4): the workspace, not the agent, says whether the test is red."""
+        if not test_file or not is_test_path(test_file):
+            return _Decision(None, run, "Test-first: Reproduktor nedodal testovací soubor.")
+        try:
+            check = self._workspace.verify_red(run.id, test_file)
+            if check.red:
+                self._workspace.checkpoint(run.id)
+        except WorkspaceError as exc:
+            return _Decision(None, run, f"Ověření reprodukčního testu selhalo: {exc}")
+        if not check.red:
+            note = f"Test-first: {test_file} na původním kódu neselhává ({check.detail})."
+            return _Decision(None, run, note)
+        note = f"Červený test {test_file} dokazuje chybu ({check.detail})."
+        return _Decision(RunEvent.TEST_RED, replace(run, test_file=test_file), note)
+
+    def _check_patch(self, run: RunSnapshot) -> _Decision:
+        """Test protection (FR5) and a green suite, both checked in the workspace."""
+        try:
+            changed = self._workspace.changed_files(run.id)
+            touched = [path for path in changed if is_test_path(path)]
+            if touched:
+                self._workspace.revert(run.id)
+                note = f"Programátor nesmí měnit testy, patch vrácen: {', '.join(touched)}."
+                return _Decision(None, run, note)
+            if not changed:
+                return _Decision(None, run, "Patch nic nezměnil.")
+            suite = self._workspace.run_suite(run.id)
+            if not suite.passed:
+                self._workspace.revert(run.id)
+                return _Decision(
+                    None, run, f"Testy po opravě neprošly, patch vrácen: {suite.detail}"
+                )
+            diff = self._workspace.diff(run.id)
+        except WorkspaceError as exc:
+            return _Decision(None, run, f"Kontrola patche selhala: {exc}")
+        note = f"Patch připraven, celá sada testů je zelená ({', '.join(changed)})."
+        return _Decision(RunEvent.PATCH_READY, replace(run, diff=diff), note)
 
     def _integrate(self, run: RunSnapshot) -> _Decision:
         branch = f"factory/run-{run.id}"

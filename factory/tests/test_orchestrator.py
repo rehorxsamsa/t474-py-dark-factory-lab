@@ -14,6 +14,7 @@ from core.limits import LimitGuard, RunLimits
 from core.orchestrator import Orchestrator, is_test_path
 from core.run_machine import InvalidTransitionError, RunState
 from core.runs import RunSnapshot
+from core.workspace import FakeWorkspace
 from tests.support import FakeClock, InMemoryRunRepository
 
 R = AgentRole
@@ -27,6 +28,7 @@ class Factory:
     runs: InMemoryRunRepository
     git: FakeGitHosting
     clock: FakeClock
+    workspace: FakeWorkspace
 
     def run_to_end(self, max_steps: int = 50) -> RunSnapshot:
         run = self.orchestrator.start(ticket_id=1)
@@ -45,20 +47,23 @@ def make_factory(
     limits: RunLimits | None = None,
     git: FakeGitHosting | None = None,
     clock: FakeClock | None = None,
+    workspace: FakeWorkspace | None = None,
 ) -> Factory:
     runner = FakeAgentRunner(script)
     runs = InMemoryRunRepository()
     hosting = git or FakeGitHosting()
     fake_clock = clock or FakeClock()
+    fake_workspace = workspace or FakeWorkspace()
     orchestrator = Orchestrator(
         runs=runs,
         runner=runner,
         git=hosting,
+        workspace=fake_workspace,
         guard=LimitGuard(limits or RunLimits()),
         clock=fake_clock,
         run_url_template="http://factory/runs/{run_id}",
     )
-    return Factory(orchestrator, runner, runs, hosting, fake_clock)
+    return Factory(orchestrator, runner, runs, hosting, fake_clock, fake_workspace)
 
 
 def result(outcome: AgentOutcome, **fields: object) -> AgentResult:
@@ -167,15 +172,38 @@ def test_demo_5_too_complex_ticket_escalates() -> None:
 
 
 def test_test_first_programmer_never_runs_without_red_test() -> None:
-    not_red = result(O.TEST_RED, test_file="tests/test_x.py", test_failed_on_original=False)
-    factory = make_factory({R.REPRODUCER: [not_red, not_red, not_red]})
+    # the agent claims a red test, but the workspace finds it passing on the original code
+    factory = make_factory(workspace=FakeWorkspace(red=[False, False, False]))
 
     run = factory.run_to_end()
 
     assert run.state is RunState.ESCALATED
     assert R.PROGRAMMER not in factory.runner.roles_called()
     assert "Test-first" in run.end_reason
+    assert "neselhává" in run.end_reason
     assert "Vyčerpány pokusy (3/3)" in run.end_reason
+    assert factory.workspace.checkpoints == 0
+
+
+def test_red_test_is_checkpointed_before_programmer() -> None:
+    factory = make_factory()
+
+    run = factory.run_to_end()
+
+    assert run.test_file == "tests/test_regression_fake.py"
+    assert factory.workspace.checkpoints == 1
+    assert factory.workspace.prepared == {run.id}
+
+
+@pytest.mark.parametrize("test_file", ["", "shop/pricing.py"])
+def test_reproducer_must_deliver_a_test_file(test_file: str) -> None:
+    factory = make_factory({R.REPRODUCER: [result(O.TEST_RED, test_file=test_file)]})
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.PR_OPEN
+    assert factory.runner.roles_called().count(R.REPRODUCER) == 2
+    assert "nedodal testovací soubor" in factory.notes()[1]
 
 
 def test_retry_succeeds_within_attempt_limit() -> None:
@@ -190,8 +218,10 @@ def test_retry_succeeds_within_attempt_limit() -> None:
 
 
 def test_programmer_changing_tests_is_returned() -> None:
-    cheat = result(O.PATCH_READY, changed_files=("shop/cart.py", "tests/test_cart.py"))
-    factory = make_factory({R.PROGRAMMER: [cheat]})
+    # the agent claims to touch only shop/, the workspace (git) knows better
+    honest_claim = result(O.PATCH_READY, changed_files=("shop/cart.py",))
+    workspace = FakeWorkspace(changed=[("shop/cart.py", "tests/test_cart.py")])
+    factory = make_factory({R.PROGRAMMER: [honest_claim]}, workspace=workspace)
 
     run = factory.run_to_end()
 
@@ -200,6 +230,46 @@ def test_programmer_changing_tests_is_returned() -> None:
     second_fix = [c for r, c in factory.runner.calls if r is R.PROGRAMMER][1]
     assert "tests/test_cart.py" in second_fix.feedback
     assert any("nesmí měnit testy" in note for note in factory.notes())
+    assert workspace.reverts == 1
+
+
+def test_red_suite_after_fix_is_reverted_and_retried() -> None:
+    workspace = FakeWorkspace(suite=[False])
+    factory = make_factory(workspace=workspace)
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.PR_OPEN
+    assert factory.runner.roles_called().count(R.PROGRAMMER) == 2
+    assert workspace.reverts == 1
+    assert any("Testy po opravě neprošly" in note for note in factory.notes())
+
+
+def test_empty_patch_is_not_accepted() -> None:
+    factory = make_factory(workspace=FakeWorkspace(changed=[()]))
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.PR_OPEN
+    assert any("Patch nic nezměnil" in note for note in factory.notes())
+
+
+def test_accepted_patch_stores_workspace_diff() -> None:
+    factory = make_factory()
+
+    run = factory.run_to_end()
+
+    assert run.diff.startswith("--- a/shop/pricing.py")
+
+
+def test_unavailable_workspace_escalates_after_attempts() -> None:
+    factory = make_factory(workspace=FakeWorkspace(fail=True))
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.ESCALATED
+    assert "WorkspaceError" in run.end_reason
+    assert factory.runner.calls == []
 
 
 def test_too_many_review_rounds_escalate() -> None:
@@ -266,6 +336,7 @@ def test_crashing_agent_is_a_failed_attempt() -> None:
         runs=factory.runs,
         runner=CrashingRunner(),
         git=factory.git,
+        workspace=factory.workspace,
         guard=LimitGuard(RunLimits()),
         clock=factory.clock,
     )

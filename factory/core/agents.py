@@ -77,7 +77,6 @@ class AgentResult(BaseModel):
     summary: str = ""
     spec: str = ""
     test_file: str = ""
-    test_failed_on_original: bool = False
     changed_files: tuple[str, ...] = ()
     diff: str = ""
     feedback: str = ""

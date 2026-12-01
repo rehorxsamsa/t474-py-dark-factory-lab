@@ -21,7 +21,6 @@ def happy_result(role: AgentRole) -> AgentResult:
             return AgentResult(
                 outcome=AgentOutcome.TEST_RED,
                 test_file="tests/test_regression_fake.py",
-                test_failed_on_original=True,
                 usage=FAKE_USAGE,
             )
         case AgentRole.PROGRAMMER:

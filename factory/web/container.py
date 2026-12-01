@@ -15,6 +15,7 @@ from core.git_hosting import FakeGitHosting, GitHosting
 from core.limits import LimitGuard
 from core.orchestrator import Orchestrator
 from core.runs import SystemClock
+from core.workspace import FakeWorkspace, Workspace
 from web.repositories import DjangoRunRepository
 
 LOCK_TIMEOUT_SECONDS = 900
@@ -45,11 +46,19 @@ def build_git_hosting(name: str) -> GitHosting:
     raise _not_yet("GIT_HOSTING", name)
 
 
+def build_workspace(runner_name: str) -> Workspace:
+    """The fake runner needs no real repository; real agents work in the sandbox."""
+    if runner_name == "fake":
+        return FakeWorkspace()
+    raise _not_yet("AGENT_RUNNER", runner_name)
+
+
 def build_orchestrator() -> Orchestrator:
     return Orchestrator(
         runs=DjangoRunRepository(),
         runner=build_agent_runner(settings.AGENT_RUNNER),
         git=build_git_hosting(settings.GIT_HOSTING),
+        workspace=build_workspace(settings.AGENT_RUNNER),
         guard=LimitGuard(settings.RUN_LIMITS),
         clock=SystemClock(),
         run_url_template=settings.FACTORY_PUBLIC_URL + "/runs/{run_id}",

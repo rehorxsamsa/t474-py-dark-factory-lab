@@ -9,6 +9,7 @@ from core.limits import LimitGuard, RunLimits
 from core.orchestrator import Orchestrator
 from core.run_machine import RunState
 from core.runs import RunNotFoundError
+from core.workspace import FakeWorkspace
 from tests.support import FakeClock
 from web.models import AgentCall, Run, Step, Ticket
 from web.repositories import DjangoRunRepository
@@ -30,6 +31,7 @@ def make_orchestrator(runner: FakeAgentRunner | None = None) -> Orchestrator:
         runs=DjangoRunRepository(),
         runner=runner or FakeAgentRunner(),
         git=FakeGitHosting(),
+        workspace=FakeWorkspace(),
         guard=LimitGuard(RunLimits()),
         clock=FakeClock(),
     )
