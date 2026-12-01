@@ -179,3 +179,10 @@ def run_detail_out(run: Run) -> RunDetailOut:
     steps = list(run.steps.all())
     calls = {call.step_id: call for call in AgentCall.objects.filter(step__run=run)}
     return RunDetailOut(**_run_fields(run), steps=[_step_out(s, calls) for s in steps])
+
+
+class KillSwitchOut(BaseModel):
+    stopped: bool
+    halted_runs: int = 0
+    purged_tasks: int = 0
+    revoked_tasks: int = 0

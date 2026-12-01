@@ -29,7 +29,11 @@ def ticket_new(request: HttpRequest) -> HttpResponse:
     form = TicketForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         data = services.TicketInput(**form.cleaned_data)
-        _, run = services.submit_ticket(data)
+        try:
+            _, run = services.submit_ticket(data)
+        except services.FactoryStoppedError:
+            form.add_error(None, "Továrna je zastavená (kill switch). Nejdřív ji uvolni.")
+            return render(request, "web/ticket_form.html", {"form": form}, status=409)
         return redirect("run_detail", run_id=run.id)
     return render(request, "web/ticket_form.html", {"form": form})
 
@@ -69,6 +73,8 @@ def ticket_replay(request: HttpRequest, ticket_id: int) -> HttpResponse:
         run = services.replay_ticket(ticket, request.POST.get("runner") or None)
     except services.UnknownRunnerError:
         return HttpResponseBadRequest("Neznámá nebo nedostupná varianta agentů.")
+    except services.FactoryStoppedError:
+        return HttpResponse("Továrna je zastavená (kill switch).", status=409)
     except services.ActiveRunError:
         latest = ticket.runs.order_by("-id").first()
         target = latest.pk if latest else 0
@@ -91,3 +97,15 @@ def ci_status_of(run: Run) -> str | None:
         return build_git_hosting("gitea").ci_status(pr).value
     except (GitHostingError, ImproperlyConfigured):
         return "unknown"
+
+
+@require_POST
+def kill_switch(request: HttpRequest) -> HttpResponse:
+    services.kill_switch()
+    return redirect("home")
+
+
+@require_POST
+def release_kill_switch(request: HttpRequest) -> HttpResponse:
+    services.release_kill_switch()
+    return redirect("home")

@@ -11,5 +11,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("tickets/<int:ticket_id>/replay", views.ticket_replay, name="ticket_replay"),
     path("runs/<int:run_id>", views.run_detail, name="run_detail"),
     path("runs/<int:run_id>/merge", views.run_merge, name="run_merge"),
+    path("kill-switch", views.kill_switch, name="kill_switch"),
+    path("kill-switch/release", views.release_kill_switch, name="release_kill_switch"),
     path("api/", api.urls),
 ]

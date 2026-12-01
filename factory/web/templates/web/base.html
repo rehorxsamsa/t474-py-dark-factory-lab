@@ -18,6 +18,15 @@
     </div>
 </nav>
 <main class="container">
+    {% if factory_stopped %}
+    <div class="alert alert-danger d-flex justify-content-between align-items-center">
+        <div><strong>Továrna je zastavená (kill switch).</strong> Žádný běh nepokračuje a nové se nespustí.</div>
+        <form method="post" action="{% url 'release_kill_switch' %}">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-light">Uvolnit továrnu</button>
+        </form>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
 </main>
 </body>

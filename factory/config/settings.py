@@ -44,6 +44,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "web.context.factory_state",
             ],
         },
     },

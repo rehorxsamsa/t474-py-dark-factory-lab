@@ -6,7 +6,16 @@
         <h1 class="h3">Továrna na opravy chyb</h1>
         <p class="text-body-secondary">Člověk zadá ticket a schválí merge, zbytek dělají agenti.</p>
     </div>
-    <a class="btn btn-primary" href="{% url 'ticket_new' %}">Nový ticket</a>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" href="{% url 'ticket_new' %}">Nový ticket</a>
+        {% if not factory_stopped %}
+        <form method="post" action="{% url 'kill_switch' %}"
+              onsubmit="return confirm('Zastavit všechny běhy a vyprázdnit frontu?');">
+            {% csrf_token %}
+            <button class="btn btn-danger">Zastavit továrnu</button>
+        </form>
+        {% endif %}
+    </div>
 </div>
 
 <h2 class="h5 mt-4">Běhy</h2>

@@ -12,6 +12,7 @@ from web.schemas import (
     CheckOut,
     ErrorOut,
     HealthOut,
+    KillSwitchOut,
     RunDetailOut,
     RunOut,
     TicketIn,
@@ -25,6 +26,7 @@ api = NinjaAPI(title="Dark Factory Lab API", version="1")
 
 TICKET_NOT_FOUND = ErrorOut(detail="Ticket nenalezen.")
 RUN_NOT_FOUND = ErrorOut(detail="Běh nenalezen.")
+FACTORY_STOPPED = ErrorOut(detail="Továrna je zastavená (kill switch). Nejdřív ji uvolni.")
 
 
 @api.get("/health", response={200: HealthOut, 503: HealthOut})
@@ -37,9 +39,12 @@ def health(request: HttpRequest) -> Status[HealthOut]:
     return Status(200 if report.ok else 503, body)
 
 
-@api.post("/tickets", response={201: TicketOut})
-def create_ticket(request: HttpRequest, payload: TicketIn) -> Status[TicketOut]:
-    ticket, _ = services.submit_ticket(services.TicketInput(**payload.model_dump()))
+@api.post("/tickets", response={201: TicketOut, 409: ErrorOut})
+def create_ticket(request: HttpRequest, payload: TicketIn) -> Status[TicketOut] | Status[ErrorOut]:
+    try:
+        ticket, _ = services.submit_ticket(services.TicketInput(**payload.model_dump()))
+    except services.FactoryStoppedError:
+        return Status(409, FACTORY_STOPPED)
     return Status(201, ticket_out(ticket))
 
 
@@ -70,6 +75,8 @@ def replay_ticket(
         snapshot = services.replay_ticket(ticket, runner)
     except services.UnknownRunnerError:
         return Status(422, ErrorOut(detail=f"Neznámá nebo nedostupná varianta: {runner}."))
+    except services.FactoryStoppedError:
+        return Status(409, FACTORY_STOPPED)
     except services.ActiveRunError:
         return Status(409, ErrorOut(detail="Ticket už má rozpracovaný běh."))
     return Status(201, run_out(Run.objects.select_related("ticket").get(pk=snapshot.id)))
@@ -101,3 +108,26 @@ def merge_run(request: HttpRequest, run_id: int) -> Status[RunOut] | Status[Erro
     except GitHostingError as exc:
         return Status(502, ErrorOut(detail=f"Git hosting selhal: {exc}"))
     return Status(200, run_out(Run.objects.select_related("ticket").get(pk=run_id)))
+
+
+@api.get("/kill-switch", response=KillSwitchOut)
+def kill_switch_state(request: HttpRequest) -> KillSwitchOut:
+    return KillSwitchOut(stopped=services.factory_stopped())
+
+
+@api.post("/kill-switch", response=KillSwitchOut)
+def kill_switch(request: HttpRequest) -> KillSwitchOut:
+    """Stop everything: empty the queue, terminate running steps, escalate working runs."""
+    report = services.kill_switch()
+    return KillSwitchOut(
+        stopped=True,
+        halted_runs=report.halted_runs,
+        purged_tasks=report.purged_tasks,
+        revoked_tasks=report.revoked_tasks,
+    )
+
+
+@api.post("/kill-switch/release", response=KillSwitchOut)
+def release_kill_switch(request: HttpRequest) -> KillSwitchOut:
+    services.release_kill_switch()
+    return KillSwitchOut(stopped=False)

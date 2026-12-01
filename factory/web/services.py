@@ -7,8 +7,14 @@ from django.db import transaction
 
 from core.run_machine import RunState
 from core.runs import RunSnapshot
+from tasks import runs as tasks_runs
 from tasks.runs import dispatch_run
-from web.container import AVAILABLE_RUNNERS, build_orchestrator, orchestrator_for_run
+from web.container import (
+    AVAILABLE_RUNNERS,
+    build_orchestrator,
+    build_stop_switch,
+    orchestrator_for_run,
+)
 from web.models import Run, Ticket
 
 
@@ -30,6 +36,7 @@ class TicketInput:
 
 def submit_ticket(data: TicketInput) -> tuple[Ticket, RunSnapshot]:
     """Store a new ticket (status `new`) and immediately start its first run."""
+    _ensure_running()
     with transaction.atomic():
         ticket = Ticket.objects.create(
             title=data.title,
@@ -44,6 +51,7 @@ def submit_ticket(data: TicketInput) -> tuple[Ticket, RunSnapshot]:
 
 def replay_ticket(ticket: Ticket, agent_runner: str | None = None) -> RunSnapshot:
     """Start another run of the same ticket (FR10), optionally with another variant (A/B)."""
+    _ensure_running()
     variant = agent_runner or settings.AGENT_RUNNER
     if variant not in AVAILABLE_RUNNERS:
         raise UnknownRunnerError(variant)
@@ -63,3 +71,45 @@ def _start(ticket: Ticket, agent_runner: str) -> RunSnapshot:
     run = build_orchestrator(agent_runner).start(ticket.pk, agent_runner)
     dispatch_run(run.id)
     return run
+
+
+class FactoryStoppedError(Exception):
+    """The kill switch is on: no new run may start until a human releases it."""
+
+
+@dataclass(frozen=True, slots=True)
+class KillReport:
+    halted_runs: int
+    purged_tasks: int
+    revoked_tasks: int
+
+
+KILL_REASON = "Zastaveno člověkem (kill switch)."
+
+
+def kill_switch() -> KillReport:
+    """Stop the whole factory: flag first, then empty the queue, stop running steps and
+    end every run still being worked on (open pull requests stay for the human gate)."""
+    build_stop_switch().stop()
+    purged = tasks_runs.purge_queue()
+    revoked = tasks_runs.revoke_running_steps()
+    orchestrator = build_orchestrator("fake")  # halting needs no agents
+    working = [s.value for s in RunState if s.needs_agent]
+    halted = 0
+    for run_id in Run.objects.filter(state__in=working).values_list("id", flat=True):
+        orchestrator.halt(run_id, KILL_REASON)
+        halted += 1
+    return KillReport(halted_runs=halted, purged_tasks=purged, revoked_tasks=revoked)
+
+
+def release_kill_switch() -> None:
+    build_stop_switch().release()
+
+
+def factory_stopped() -> bool:
+    return build_stop_switch().is_stopped()
+
+
+def _ensure_running() -> None:
+    if factory_stopped():
+        raise FactoryStoppedError

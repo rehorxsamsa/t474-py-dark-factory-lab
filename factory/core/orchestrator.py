@@ -14,7 +14,7 @@ from core.agents import AgentOutcome, AgentResult, AgentRole, AgentRunner, RunCo
 from core.git_hosting import FileChange, GitHosting, GitHostingError
 from core.limits import LimitGuard, RunUsage
 from core.run_machine import InvalidTransitionError, RunEvent, RunState, next_state
-from core.runs import Clock, RunRepository, RunSnapshot, StepRecord
+from core.runs import Clock, NeverStopped, RunRepository, RunSnapshot, StepRecord, StopSwitch
 from core.workspace import Workspace, WorkspaceError
 
 STATE_ROLES: dict[RunState, AgentRole] = {
@@ -58,6 +58,7 @@ class Orchestrator:
         guard: LimitGuard,
         clock: Clock,
         run_url_template: str = "/runs/{run_id}",
+        stop_switch: StopSwitch | None = None,
     ) -> None:
         self._runs = runs
         self._runner = runner
@@ -66,6 +67,7 @@ class Orchestrator:
         self._guard = guard
         self._clock = clock
         self._run_url_template = run_url_template
+        self._stop: StopSwitch = stop_switch or NeverStopped()
 
     def start(self, ticket_id: int, agent_runner: str = "") -> RunSnapshot:
         """Create a run; `agent_runner` records which variant (fake, api, sdk) will work on it."""
@@ -73,7 +75,7 @@ class Orchestrator:
 
     def advance(self, run_id: int) -> RunSnapshot:
         run = self._runs.get(run_id)
-        if not run.state.needs_agent:
+        if not run.state.needs_agent or self._stop.is_stopped():
             return run
 
         started_at = self._clock.now()
@@ -84,6 +86,8 @@ class Orchestrator:
 
         role = STATE_ROLES[run.state]
         result = self._call_agent(role, run)
+        if self._stop.is_stopped():  # the kill switch fired while the agent was working
+            return self._runs.get(run_id)
         spent = replace(
             run,
             tokens=run.tokens + result.usage.total_tokens,
@@ -106,6 +110,14 @@ class Orchestrator:
         self._git.merge(run.pull_request)
         note = f"Člověk schválil a mergnul PR #{run.pull_request.number}."
         return self._apply(run, _Decision(RunEvent.MERGE, run, note), None, "human", started_at)
+
+    def halt(self, run_id: int, reason: str) -> RunSnapshot:
+        """Kill switch: end a run that is still being worked on (escalation to a human)."""
+        run = self._runs.get(run_id)
+        if not run.state.needs_agent:
+            return run
+        decision = _Decision(RunEvent.ESCALATE, replace(run, end_reason=reason), reason)
+        return self._apply(run, decision, None, "kill-switch", self._clock.now())
 
     # --- internals -------------------------------------------------------------
 

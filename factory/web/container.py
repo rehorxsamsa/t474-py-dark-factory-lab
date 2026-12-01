@@ -31,6 +31,7 @@ from runners.sandbox_client import SandboxClient
 from runners.sdk_runner import AgentSdkRunner
 from runners.tools import ToolExecutor
 from runners.validator import Builds, HoldoutValidator, StagingClient, load_scenarios
+from web.kill_switch import RedisStopSwitch
 from web.repositories import DjangoRunRepository
 
 LOCK_TIMEOUT_SECONDS = 1200  # longer than the slowest agent call (AGENT_RUNNER_TIMEOUT_SECONDS)
@@ -180,6 +181,7 @@ def build_orchestrator(
         guard=LimitGuard(settings.RUN_LIMITS),
         clock=SystemClock(),
         run_url_template=settings.FACTORY_PUBLIC_URL + "/runs/{run_id}",
+        stop_switch=build_stop_switch(),
     )
 
 
@@ -199,3 +201,9 @@ def run_lock(run_id: int) -> Lock:
     client = redis.Redis.from_url(settings.REDIS_URL)
     lock: Lock = client.lock(f"factory:run-lock:{database}:{run_id}", timeout=LOCK_TIMEOUT_SECONDS)
     return lock
+
+
+def build_stop_switch() -> RedisStopSwitch:
+    """Kill switch flag; the key includes the database so tests never touch the real one."""
+    database = settings.DATABASES["default"]["NAME"]
+    return RedisStopSwitch(redis.Redis.from_url(settings.REDIS_URL), f"factory:{database}:stopped")

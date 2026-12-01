@@ -69,3 +69,14 @@ class Clock(Protocol):
 class SystemClock:
     def now(self) -> datetime:
         return datetime.now(UTC)
+
+
+class StopSwitch(Protocol):
+    """The kill switch: once stopped, the factory takes no further step until released."""
+
+    def is_stopped(self) -> bool: ...
+
+
+class NeverStopped:
+    def is_stopped(self) -> bool:
+        return False
