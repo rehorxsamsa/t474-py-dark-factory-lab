@@ -151,13 +151,15 @@ def build_git_hosting(name: str) -> GitHosting:
     raise _unknown("GIT_HOSTING", name)
 
 
-def build_orchestrator(agent_runner: str | None = None) -> Orchestrator:
-    """Orchestrator for a variant; without one, the variant configured in `.env`."""
+def build_orchestrator(
+    agent_runner: str | None = None, git_hosting: str | None = None
+) -> Orchestrator:
+    """Orchestrator for a variant; without arguments, the configuration in `.env`."""
     runner, workspace = build_agents(agent_runner or settings.AGENT_RUNNER)
     return Orchestrator(
         runs=DjangoRunRepository(),
         runner=runner,
-        git=build_git_hosting(settings.GIT_HOSTING),
+        git=build_git_hosting(git_hosting or settings.GIT_HOSTING),
         workspace=workspace,
         guard=LimitGuard(settings.RUN_LIMITS),
         clock=SystemClock(),
@@ -166,8 +168,13 @@ def build_orchestrator(agent_runner: str | None = None) -> Orchestrator:
 
 
 def orchestrator_for_run(run_id: int) -> Orchestrator:
-    """A run keeps the variant it started with, even if `.env` changes meanwhile."""
-    return build_orchestrator(DjangoRunRepository().get(run_id).agent_runner or None)
+    """A run keeps its variant – and a merge goes to where its PR was opened –
+    even if `.env` changes meanwhile."""
+    run = DjangoRunRepository().get(run_id)
+    hosting = None
+    if run.pull_request is not None:
+        hosting = "fake" if run.pull_request.url.startswith("fake://") else "gitea"
+    return build_orchestrator(run.agent_runner or None, hosting)
 
 
 def run_lock(run_id: int) -> Lock:

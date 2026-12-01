@@ -2,7 +2,9 @@ import pytest
 from django.test import Client
 from pytest_django.fixtures import Settings
 
+from core.git_hosting import FakeGitHosting, GitHosting
 from tests.test_repositories import make_ticket
+from web import container
 from web.container import build_orchestrator
 from web.models import Run
 
@@ -126,3 +128,39 @@ def test_replay_with_variant_b(client: Client) -> None:
 
     assert response.status_code == 201
     assert response.json()["agent_runner"] == "sdk"
+
+
+def test_merge_goes_to_the_hosting_where_the_pr_was_opened(
+    client: Client, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id = run_to_pull_request()  # opened with the fake hosting (fake:// URL)
+    settings.GIT_HOSTING = "gitea"  # .env changed afterwards
+    used: list[str] = []
+    original = container.build_git_hosting
+
+    def spy(name: str) -> GitHosting:
+        used.append(name)
+        return original(name)
+
+    monkeypatch.setattr(container, "build_git_hosting", spy)
+
+    assert client.post(f"/api/runs/{run_id}/merge").status_code == 200
+    assert used == ["fake"]
+
+
+def test_gitea_pr_is_merged_in_gitea_even_if_env_says_fake(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id = run_to_pull_request()
+    Run.objects.filter(pk=run_id).update(pr_url="http://localhost:3000/factory/target-shop/pulls/1")
+    used: list[str] = []
+
+    def spy(name: str) -> GitHosting:
+        used.append(name)
+        return FakeGitHosting()
+
+    monkeypatch.setattr(container, "build_git_hosting", spy)
+
+    container.orchestrator_for_run(run_id)
+
+    assert used == ["gitea"]
