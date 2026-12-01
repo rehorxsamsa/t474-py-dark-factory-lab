@@ -152,7 +152,10 @@ def test_gitea_pr_is_merged_in_gitea_even_if_env_says_fake(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run_id = run_to_pull_request()
-    Run.objects.filter(pk=run_id).update(pr_url="http://localhost:3000/factory/target-shop/pulls/1")
+    settings.ANTHROPIC_API_KEY = "sk-ant-test-not-a-real-key"
+    Run.objects.filter(pk=run_id).update(
+        pr_url="http://localhost:3000/factory/target-shop/pulls/1", agent_runner="api"
+    )
     used: list[str] = []
 
     def spy(name: str) -> GitHosting:

@@ -136,3 +136,11 @@ def test_real_variants_use_holdout_validator_and_real_reviewer(
     assert isinstance(runner, CompositeRunner)
     assert isinstance(runner.runner_for(AgentRole.VALIDATOR), HoldoutValidator)
     assert not isinstance(runner.runner_for(AgentRole.REVIEWER), FakeAgentRunner)
+
+
+def test_fake_agents_never_publish_to_real_gitea(settings: Settings) -> None:
+    settings.GIT_HOSTING = "gitea"
+
+    orchestrator = build_orchestrator("fake")
+
+    assert isinstance(orchestrator._git, FakeGitHosting)

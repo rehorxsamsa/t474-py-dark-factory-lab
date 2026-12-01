@@ -155,11 +155,14 @@ def build_orchestrator(
     agent_runner: str | None = None, git_hosting: str | None = None
 ) -> Orchestrator:
     """Orchestrator for a variant; without arguments, the configuration in `.env`."""
-    runner, workspace = build_agents(agent_runner or settings.AGENT_RUNNER)
+    variant = agent_runner or settings.AGENT_RUNNER
+    runner, workspace = build_agents(variant)
+    # Scripted agents produce no real change, so they never publish to a real Git server.
+    hosting = "fake" if variant == "fake" else (git_hosting or settings.GIT_HOSTING)
     return Orchestrator(
         runs=DjangoRunRepository(),
         runner=runner,
-        git=build_git_hosting(git_hosting or settings.GIT_HOSTING),
+        git=build_git_hosting(hosting),
         workspace=workspace,
         guard=LimitGuard(settings.RUN_LIMITS),
         clock=SystemClock(),
