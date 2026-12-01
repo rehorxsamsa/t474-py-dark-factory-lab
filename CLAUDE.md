@@ -32,7 +32,7 @@ Cílový e-shop má vlastní testy. Jeho chyby jsou záměrné a seznam je v `do
 docker compose run --rm target-shop pytest
 ```
 
-Sandbox agentů (varianta A, od M3) se ověřuje stejnou pěticí:
+Sandbox agentů (varianta A, od M3) se ověřuje stejnými kontrolami:
 
 ```bash
 docker compose exec agent-sandbox pytest

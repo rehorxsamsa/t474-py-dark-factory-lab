@@ -44,3 +44,21 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D31 | Demo tickety | Příkaz `seed_demo_tickets` je idempotentní (podle názvu) a spouští se při každém startu služby `factory`. Tickety vzniknou ve stavu `new` a běh se nespustí | Akceptační kritérium „seed dat proběhne automaticky“. Demo se spouští ručně tlačítkem |
 | D32 | `django-stubs-ext` | Runtime závislost, `monkeypatch()` v settings | `ModelForm[Ticket]` kvůli `mypy --strict` musí fungovat i za běhu |
 | D33 | Fake runner a demo tickety | `FakeAgentRunner` v kontejneru vždy uspěje, takže i demo ticket 4 (prompt injection) skončí v `pr_open`. Scénáře 2–5 jsou ověřené testy se skriptovanými výsledky. Skutečné odmítnutí přinese Triage s modelem v M3 | Fake runner nemá stav mezi Celery úlohami a nerozumí textu ticketu |
+
+## 2026-12-01 – milník 3
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D34 | Komu orchestrátor věří | Červený test (FR4) a změněné soubory (FR5) zjišťuje sandbox přes git a pytest, ne podle tvrzení agenta. Pole `test_failed_on_original` z `AgentResult` zmizelo | Model se může mýlit nebo lhát. Pravidla továrny musí stát na faktech |
+| D35 | Zamítnutý patch | Když patch mění testy nebo sada testů není zelená, pracovní kopie se vrátí do stavu po červeném testu (checkpoint) a Programátor dostane zpětnou vazbu | Další pokus nezačíná od rozbitého nebo podvodného stavu |
+| D36 | Přejmenování v `changed_files` | Hlásí se obě jména (nové i původní) | Jinak by šlo test „přesunout“ mimo `tests/` a ochrana FR5 by to neviděla. Chybu jsem našel při psaní testů sandboxu |
+| D37 | Zdroj pracovní kopie | Sandbox klonuje veřejný repozitář `factory/target-shop` z Gitea bez credentials. Původní stav označí tagem `factory-baseline` | Gitea je zdroj pravdy a M5 z téže kopie pushne větev |
+| D38 | Zápisová práva | Reproduktor smí jen **nové** soubory `tests/test_*.py`, Programátor jen `shop/` (`.py`, `.html`, žádné testy). Žádný shell, `pip`, `uv` ani síť, jen 6 pojmenovaných nástrojů | Allowlist ze zadání (sekce Bezpečnost). Nejmenší práva podle role |
+| D39 | Ruff a mypy pro Programátora | Spouští se nad `shop/`, ale orchestrátor podle nich patch neposuzuje. Kritériem je zelená sada pytest | Legacy e-shop má chyby mypy už v původním stavu (3 chyby). Prompt říká nepřidávat nové |
+| D40 | Strukturovaný výstup a nástroje | Výsledek role je JSON podle schématu z Pydantic modelu (`output_config.format`). Nástroje jsou `strict`, `tool_choice` zůstává `auto` | Claude Opus 5.5 vynucené volání nástroje (`any`/`tool`) nepodporuje |
+| D41 | Model a parametry | `claude-opus-5-5`, `effort=medium` (výchozí hodnota modelu, nastavená explicitně). Adaptivní uvažování je u Opus 5.5 vždy zapnuté. Prompt caching nad nástroji a systémovým promptem plus posuvný breakpoint konverzace | Výchozí model ze zadání. Cache výrazně snižuje cenu smyčky (živý běh: ~2/3 vstupu z cache) |
+| D42 | Odmítnutí modelem | Zapnutý server-side fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`), vypíná se `ANTHROPIC_FALLBACKS=0`. Když odmítne i záložní model, je to neúspěšný pokus. Cenu počítám podle modelu, který odpověď skutečně vytvořil | Doporučené nastavení pro Opus 5.5. Uživatel ho schválil v plánu M3 |
+| D43 | Kdo vidí ticket | Surový text ticketu vidí jen Triage, a to v bloku `<ticket>` s ošetřeným uzavíracím tagem. Reproduktor a Programátor pracují jen se specifikací | Menší plocha pro prompt injection |
+| D44 | Role bez skutečného agenta | Recenzent a Validátor jsou ve variantě A do M5 falešní (`CompositeRunner`) a nepřičítají žádnou spotřebu | Zadání je řadí do M5. Fiktivní tokeny by zkreslily cenu za opravu (opraveno commitem `fix(m3)`) |
+| D45 | Zapnutí varianty A | Výchozí hodnota zůstává `AGENT_RUNNER=fake`. Varianta A se zapíná v `.env` (`AGENT_RUNNER=api`) a vyžaduje `ANTHROPIC_API_KEY` | Továrna jde spustit i bez klíče a testy nikdy nevolají API |
+| D46 | Dočasné zapnutí pro ověření | Při živém ověření jsem variantu A zapínal jen přes proměnnou prostředí (`AGENT_RUNNER=api docker compose up -d factory worker`). Uživatelův `.env` jsem neměnil | `.env` patří uživateli |

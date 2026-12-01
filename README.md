@@ -8,7 +8,7 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Stav práce: [`docs/progress.md`](docs/progress.md)
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
-> **Stav:** hotové milníky 1 (kostra) a 2 (orchestrátor). Ticket projde celým stavovým automatem až do PR a merge. Agenti jsou zatím skriptovaní (`AGENT_RUNNER=fake`), skuteční agenti nad modelem přijdou v milníku 3. Podrobnosti jsou v [`docs/progress.md`](docs/progress.md).
+> **Stav:** hotové milníky 1–3. S `AGENT_RUNNER=api` opravují chybu skuteční agenti nad Claude (Triage, Reproduktor, Programátor), Recenzent a Validátor jsou zatím skriptovaní (do milníku 5). Výchozí `AGENT_RUNNER=fake` běží bez API klíče. Podrobnosti a výsledky živého ověření jsou v [`docs/progress.md`](docs/progress.md).
 
 ## Spuštění
 
@@ -50,6 +50,31 @@ Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor 
 - **Ochrana testů:** patch, který mění testy, se vrátí k přepracování.
 - **Audit:** každé volání agenta se uloží (prompt, nástroje, výstup, tokeny, cena, doba) a je vidět v detailu běhu.
 
+## Skuteční agenti (varianta A)
+
+Do `.env` doplň klíč a přepni runner:
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-…   # jen v .env, nikdy v repu
+AGENT_RUNNER=api
+```
+
+Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`ANTHROPIC_EFFORT`, `AGENT_MAX_TURNS`, `RUN_MAX_COST_USD` …) jsou v `.env.example`.
+
+**Jak to funguje:**
+- Agenti pracují ve službě `agent-sandbox`: každý běh má vlastní kopii repozitáře e-shopu z Gitea.
+- Agenti nemají shell, jen 6 pojmenovaných nástrojů podle role:
+  - Triage jen čte,
+  - Reproduktor smí přidat nový test,
+  - Programátor smí měnit jen `shop/`.
+- Orchestrátor si v sandboxu sám ověří, že test na původním kódu selhává, že oprava nesáhla na testy a že je celá sada zelená.
+
+**Kde je kód:**
+- smyčka tool use: `factory/runners/api_runner.py`
+- prompty rolí: `prompts/`
+
+Demo ticket 1 tak projde za ~70 s a ~$0,18.
+
 ## Ticket přes API
 
 ```bash
@@ -75,6 +100,7 @@ docker compose exec factory mypy --strict .
 docker compose exec factory ruff check .
 docker compose exec factory ruff format --check .
 docker compose run --rm target-shop pytest     # testy cílového e-shopu
+docker compose exec agent-sandbox pytest       # sandbox agentů (+ mypy --strict, ruff stejně)
 ```
 
 ## Služby
@@ -88,17 +114,18 @@ docker compose run --rm target-shop pytest     # testy cílového e-shopu
 | `gitea` | `gitea-t474` | Git server s pull requesty |
 | `gitea-init` | `gitea-init-t474` | jednorázová inicializace uživatele a repozitáře |
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
+| `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |
 | `adminer` | `adminer-t474` | správa databáze |
 
 ## Struktura
 
 ```
-factory/        Django projekt (config/, core/ doména bez frameworku, web/, tasks/, tests/)
+factory/        Django projekt (config/, core/ doména bez frameworku, runners/ agenti nad API, web/, tasks/, tests/)
 target-shop/    cílový Flask e-shop + jeho testy
 gitea/          inicializační skript Gitea
 holdout/        skryté scénáře (od milníku 5)
-prompts/        systémové prompty agentů (od milníku 3)
-agent-sandbox/  varianta A (milník 3)
+prompts/        systémové prompty agentů (Triage, Reproduktor, Programátor)
+agent-sandbox/  varianta A: FastAPI exec API s allowlistem nástrojů
 agent-runner/   varianta B (milník 4)
 docs/           zadání, průběh, rozhodnutí
 ```
