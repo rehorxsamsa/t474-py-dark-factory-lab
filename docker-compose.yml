@@ -77,6 +77,49 @@ services:
       retries: 20
     restart: unless-stopped
 
+  gitea:
+    image: gitea/gitea:1
+    container_name: gitea-t474
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__server__HTTP_PORT: "3000"
+      GITEA__server__ROOT_URL: http://localhost:3000/
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__repository__DEFAULT_BRANCH: main
+    ports:
+      - "3000:3000"
+    volumes:
+      - gitea-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  # Jednorázově založí uživatele a repozitář target-shop v Gitea (idempotentní).
+  gitea-init:
+    image: gitea/gitea:1
+    container_name: gitea-init-t474
+    user: "1000:1000"
+    entrypoint: ["/bin/sh", "/init/gitea-init.sh"]
+    environment:
+      GITEA_USER: ${GITEA_USER:-factory}
+      GITEA_PASSWORD: ${GITEA_PASSWORD:-factory-demo-pass}
+      GITEA_EMAIL: ${GITEA_EMAIL:-factory@example.com}
+    volumes:
+      - gitea-data:/data
+      - ./gitea/gitea-init.sh:/init/gitea-init.sh:ro
+      - ./target-shop:/seed/target-shop:ro
+    depends_on:
+      gitea:
+        condition: service_healthy
+    restart: "no"
+
   target-shop:
     build: ./target-shop
     image: t474-target-shop
@@ -98,3 +141,4 @@ services:
 
 volumes:
   db-data:
+  gitea-data:
