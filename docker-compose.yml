@@ -46,6 +46,8 @@ services:
     environment:
       <<: *factory-env
       RUN_MIGRATIONS: "1"
+      # Kód je připojený z hostitele, Gunicorn ho po změně sám načte znovu (jako dřív runserver).
+      GUNICORN_CMD_ARGS: ${GUNICORN_CMD_ARGS:---reload}
     ports:
       - "127.0.0.1:8080:8000"
     volumes:

@@ -147,7 +147,7 @@ def test_run_detail_polls_while_agents_work(client: Client) -> None:
     fragment = client.get(f"/runs/{run.id}", HTTP_HX_REQUEST="true").content.decode()
 
     assert 'hx-trigger="every 3s"' in page
-    assert "htmx.min.js" in page
+    assert "vendor/htmx-" in page
     assert 'id="run-live"' in fragment
     assert "<html" not in fragment
 

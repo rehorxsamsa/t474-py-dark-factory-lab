@@ -210,7 +210,7 @@ Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
 
 | Služba | Kontejner | Účel |
 | --- | --- | --- |
-| `factory` | `factory-t474` | Django 5.2 LTS + Django Ninja: orchestrátor, dashboard, REST API (port 8080 na `127.0.0.1`) |
+| `factory` | `factory-t474` | Django 5.2 LTS + Django Ninja pod Gunicornem (WhiteNoise, knihovny dashboardu v repu, bez CDN): orchestrátor, dashboard, REST API (port 8080 na `127.0.0.1`) |
 | `worker` | `worker-t474` | Celery 5 worker – kroky běhů |
 | `db` | `db-t474` | PostgreSQL 18 (volume `db18-data`) |
 | `redis` | `redis-t474` | Redis 8, broker Celery a zámky běhů |
