@@ -1,0 +1,73 @@
+{# Live part of the run detail; while the factory works on the run, HTMX reloads it every 3 s. #}
+<div id="run-live"{% if live %} hx-get="{% url 'run_detail' run.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+<h1 class="h3">Běh #{{ run.pk }} {% include "web/_state.html" with state=run.state %}</h1>
+<p class="text-body-secondary">Ticket #{{ run.ticket.pk }}: {{ run.ticket.title }} · varianta {{ run.get_agent_runner_display }}</p>
+
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-body-secondary">Tokeny</div><div class="fs-5">{{ run.tokens }}</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-body-secondary">Cena (USD)</div><div class="fs-5">{{ run.cost_usd|floatformat:4 }}</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-body-secondary">Kola review</div><div class="fs-5">{{ run.review_rounds }}</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="small text-body-secondary">Selhání holdoutů</div><div class="fs-5">{{ run.holdout_failures }}</div></div></div></div>
+</div>
+
+{% if run.end_reason %}<div class="alert alert-warning">{{ run.end_reason }}</div>{% endif %}
+
+{% if run.state == "pr_open" %}
+<div class="alert alert-success d-flex justify-content-between align-items-center">
+    <div>
+        Pull request <a href="{{ run.pr_url }}">#{{ run.pr_number }}</a> čeká na schválení člověkem.
+        {% if ci_status %}
+        CI: {% if ci_status == "success" %}<span class="badge text-bg-success">zelená</span>{% elif ci_status == "failure" %}<span class="badge text-bg-danger">selhala</span>{% elif ci_status == "pending" %}<span class="badge text-bg-warning">běží</span>{% else %}<span class="badge text-bg-secondary">neznámý stav</span>{% endif %}
+        {% endif %}
+    </div>
+    <form method="post" action="{% url 'run_merge' run.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-success">Schválit a mergnout</button>
+    </form>
+</div>
+{% elif run.state == "merged" %}
+<div class="alert alert-success">PR #{{ run.pr_number }} je mergnutý do <code>main</code>.</div>
+{% endif %}
+
+{% if run.spec %}
+<h2 class="h5">Specifikace</h2>
+<pre class="bg-body-tertiary p-3 rounded">{{ run.spec }}</pre>
+{% endif %}
+
+<h2 class="h5 mt-4">Časová osa</h2>
+{% if timeline %}
+<table class="table table-sm align-middle">
+    <thead>
+    <tr><th>Čas</th><th>Kdo</th><th>Pokus</th><th>Přechod</th><th>Výsledek</th><th>Poznámka</th><th class="text-end">Tokeny</th></tr>
+    </thead>
+    <tbody>
+    {% for step, call in timeline %}
+    <tr>
+        <td class="text-nowrap">{{ step.started_at|date:"H:i:s" }}</td>
+        <td>{{ step.actor }}</td>
+        <td>{{ step.attempt }}</td>
+        <td class="text-nowrap">{{ step.state_before }} → {{ step.state_after }}</td>
+        <td><code>{{ step.outcome }}</code></td>
+        <td>
+            {{ step.note }}
+            {% if call %}
+            <details class="small mt-1">
+                <summary>Audit volání agenta</summary>
+                <div>Nástroje: {{ call.tools|join:", "|default:"—" }} · doba {{ call.duration_ms }} ms · {{ call.cost_usd|floatformat:4 }} USD</div>
+                {% if call.prompt %}<div class="mt-1">Prompt:</div><pre class="bg-body-tertiary p-2">{{ call.prompt }}</pre>{% endif %}
+                {% if call.output %}<div>Výstup:</div><pre class="bg-body-tertiary p-2">{{ call.output }}</pre>{% endif %}
+                <div>Výsledek:</div><pre class="bg-body-tertiary p-2">{{ call.result }}</pre>
+            </details>
+            {% endif %}
+        </td>
+        <td class="text-end">{% if call %}{{ call.input_tokens|add:call.output_tokens }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Běh čeká ve frontě na první krok.</p>
+{% endif %}
+</div>

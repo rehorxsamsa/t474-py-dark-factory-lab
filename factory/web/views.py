@@ -6,18 +6,28 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from core.git_hosting import GitHostingError, PullRequest
-from core.run_machine import InvalidTransitionError
+from core.git_hosting import CiStatus, GitHostingError, PullRequest
+from core.run_machine import InvalidTransitionError, RunState
 from web import services
 from web.container import AVAILABLE_RUNNERS, build_git_hosting
 from web.forms import TicketForm
 from web.models import AgentCall, Run, Ticket
 
 
+def is_htmx(request: HttpRequest) -> bool:
+    """HTMX polling asks only for the live fragment of a page."""
+    return request.headers.get("HX-Request") == "true"
+
+
 def home(request: HttpRequest) -> HttpResponse:
+    runs = list(Run.objects.select_related("ticket")[:20])
+    live = any(RunState(run.state).needs_agent for run in runs)
+    if is_htmx(request):
+        return render(request, "web/_runs.html", {"runs": runs, "live": live})
     context = {
         "tickets": Ticket.objects.all()[:20],
-        "runs": Run.objects.select_related("ticket")[:20],
+        "runs": runs,
+        "live": live,
         "runner_choices": runner_choices(),
         "default_runner": settings.AGENT_RUNNER,
     }
@@ -44,14 +54,18 @@ def run_detail(request: HttpRequest, run_id: int, error: str = "") -> HttpRespon
     calls = {call.step_id: call for call in AgentCall.objects.filter(step__run=run)}
     timeline = [(step, calls.get(step.pk)) for step in steps]
     status = 409 if error else 200
+    ci_status = ci_status_of(run)
     context = {
         "run": run,
         "timeline": timeline,
         "error": error,
         "runner_choices": runner_choices(),
-        "ci_status": ci_status_of(run),
+        "ci_status": ci_status,
+        # keep refreshing while agents work and while CI of the open PR still runs
+        "live": RunState(run.state).needs_agent or ci_status == CiStatus.PENDING.value,
     }
-    return render(request, "web/run_detail.html", context, status=status)
+    template = "web/_run_live.html" if is_htmx(request) else "web/run_detail.html"
+    return render(request, template, context, status=status)
 
 
 @require_POST

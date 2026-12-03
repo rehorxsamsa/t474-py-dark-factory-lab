@@ -138,3 +138,37 @@ def test_run_detail_hides_ci_for_fake_pr(client: Client) -> None:
     run_id = run_to_pull_request()
 
     assert "CI:" not in client.get(f"/runs/{run_id}").content.decode()
+
+
+def test_run_detail_polls_while_agents_work(client: Client) -> None:
+    run = build_orchestrator().start(make_ticket().pk)
+
+    page = client.get(f"/runs/{run.id}").content.decode()
+    fragment = client.get(f"/runs/{run.id}", HTTP_HX_REQUEST="true").content.decode()
+
+    assert 'hx-trigger="every 3s"' in page
+    assert "htmx.min.js" in page
+    assert 'id="run-live"' in fragment
+    assert "<html" not in fragment
+
+
+def test_run_detail_stops_polling_when_done(client: Client) -> None:
+    run_id = run_to_pull_request()  # fake hosting: CI already green
+
+    fragment = client.get(f"/runs/{run_id}", HTTP_HX_REQUEST="true").content.decode()
+
+    assert 'id="run-live"' in fragment
+    assert "hx-trigger" not in fragment
+
+
+def test_home_polls_run_list_only_while_some_run_works(client: Client) -> None:
+    run_id = run_to_pull_request()
+    assert "hx-trigger" not in client.get("/", HTTP_HX_REQUEST="true").content.decode()
+
+    build_orchestrator().start(make_ticket("Další").pk)
+    fragment = client.get("/", HTTP_HX_REQUEST="true").content.decode()
+
+    assert 'id="runs-live"' in fragment
+    assert 'hx-trigger="every 3s"' in fragment
+    assert f"/runs/{run_id}" in fragment
+    assert "Tickety" not in fragment

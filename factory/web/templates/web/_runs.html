@@ -1,0 +1,26 @@
+{# Run list; while some run is still being worked on, HTMX reloads it every 3 s. #}
+<div id="runs-live"{% if live %} hx-get="{% url 'home' %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+<h2 class="h5 mt-4">Běhy</h2>
+{% if runs %}
+<table class="table table-sm align-middle">
+    <thead>
+    <tr><th>Běh</th><th>Ticket</th><th>Varianta</th><th>Stav</th><th class="text-end">Tokeny</th><th class="text-end">Cena (USD)</th><th>Začátek</th></tr>
+    </thead>
+    <tbody>
+    {% for run in runs %}
+    <tr>
+        <td><a href="{% url 'run_detail' run.pk %}">#{{ run.pk }}</a></td>
+        <td>{{ run.ticket.title }}</td>
+        <td class="text-nowrap small">{{ run.get_agent_runner_display }}</td>
+        <td>{% include "web/_state.html" with state=run.state %}</td>
+        <td class="text-end">{{ run.tokens }}</td>
+        <td class="text-end">{{ run.cost_usd|floatformat:4 }}</td>
+        <td>{{ run.started_at|date:"j. n. Y H:i:s" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Zatím žádné běhy.</p>
+{% endif %}
+</div>
