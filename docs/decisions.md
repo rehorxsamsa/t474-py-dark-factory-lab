@@ -97,3 +97,17 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D69 | Odkazy na PR | Gitea vrací adresu, na kterou se továrna ptá (`gitea:3000`). `GiteaHosting` ji přepíše na `GITEA_PUBLIC_URL` (`localhost:3000`) | Odkaz v dashboardu musí jít otevřít v prohlížeči |
 | D70 | CI a chráněná `main` | Přesunuto do M6 (schváleno uživatelem) | Gitea Actions runner potřebuje Docker socket a registrační token. Do M6 merge hlídá člověk, zelená sada a holdouty |
 | D71 | Opakovatelné demo | `gitea/reset-target-repo.sh` smaže repozitář `factory/target-shop` a znovu ho založí přes `gitea-init` | Po merge oprav zůstávají chyby opravené v `main` |
+
+## 2026-12-01 – milník 6
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D72 | Egress | Vlastní CONNECT proxy `egress` (jen standardní knihovna) s allowlistem `host:port`, výchozí jen `api.anthropic.com:443` (`EGRESS_ALLOWLIST`). Sítě `public` a `backend` (`internal: true`). Agenti, staging, worker, db a redis jsou jen v `backend`, ven se dostanou jen přes `HTTPS_PROXY` | Docker sám egress podle domén neumí a iptables na hostiteli by nešly naklonovat. Proxy jen čte hlavičku CONNECT a do TLS tunelu nevidí |
+| D73 | Runner a Gitea | `agent-runner` na Gitea nepřistupuje. Do Gitea zapisuje jen Integrátor ve `worker` | Zadání runneru Gitea povoluje, ale nepotřebuje ji. Menší plocha útoku |
+| D74 | Zpřísnění kontejnerů | `agent-sandbox`, `agent-runner`, `staging`, `egress` a `ci`: UID 1000, read-only rootfs, tmpfs pro `/tmp` (a `HOME` s `uid=1000`), `cap_drop: ALL`, `no-new-privileges`, limity paměti, CPU a procesů. Kód je připojený jen pro čtení | Požadavek zadání. Ověřuje ho `scripts/check-guardrails.sh` přes `docker inspect` |
+| D75 | Token jen na `factory/*` | Gitea token na větve omezit neumí. Integrátor používá robota `factory-bot` (collaborator s právem zápisu, bez admin práv, token `write:repository`). `main` je chráněná: žádný push, merge jen správce `factory` a jen se zelenou CI. Robot tedy do `main` nedostane nic | Nejbližší ekvivalent v Gitea. Ověřeno naostro: push robota do `main` 403, merge robotem 405 |
+| D76 | CI | Gitea Actions runner `act_runner` 0.6.1 v host režimu (služba `ci`), bez Docker socketu, jen v interní síti. Workflow: pytest a ruff povinně, mypy jen informativně. Registrační token vytvoří `gitea-init` přes REST API | Docker-in-Docker nebo socket by sandbox prolomil. Legacy e-shop má chyby typů už v původním stavu, povinné mypy by neprošlo nikdy |
+| D77 | Merge | Merge provádí účet správce `factory`, ne robot, a jen když je CI zelená. Detail běhu ukazuje stav CI | Lidská brána zůstává člověku, robot si PR mergnout nemůže |
+| D78 | Kill switch | Příznak v Redisu. `POST /api/kill-switch` nastaví příznak, vyprázdní frontu (`purge`), revokuje běžící úlohy (SIGTERM) a rozpracované běhy převede do `escalated` („Zastaveno člověkem“). Otevřené PR zůstávají. Uvolnění `POST /api/kill-switch/release`. Výsledek agenta, který doběhne po zastavení, se zahodí | Požadavek zadání. Příznak brání tomu, aby se zastavená práce znovu naplánovala |
+| D79 | Chyby 401/403/404 od API | `AgentConfigurationError` ukončí běh eskalací hned, bez opakování | Neplatný klíč nebo chybějící model se dalším pokusem nespraví, jen by stál čas |
+| D80 | Úklid | Po skončení běhu nebo po otevření PR se smaže pracovní kopie i exportovaná sestavení. Starší běhy uklidí příkaz `cleanup_workspaces` | Sdílený volume jinak roste s každým během. Diff a test zůstávají v databázi |

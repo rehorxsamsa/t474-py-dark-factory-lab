@@ -307,3 +307,59 @@
 - **Úklid:** exportovaná sestavení (`/work/releases`) a pracovní kopie se nemažou, úklid přijde v M6.
 - **Konflikty PR:** otevřené PR #1 a #3 mění stejný soubor `shop/pricing.py`. Po merge jednoho může mít druhý v Gitea konflikt. Pro demo stačí mergnout jeden, případně obnovit repozitář skriptem.
 - **Tvůj `.env`** má `GIT_HOSTING=fake`. Pro skutečné PR nastav `GIT_HOSTING=gitea`. Merge PR #1–#3 jde do Gitea i bez této změny (D68).
+
+## Milník 6 – Guardrails: sandbox, egress, allowlisty, kill switch (2026-12-01 až 2026-12-03)
+
+### Hotovo
+- **Egress a sítě:** proxy `egress` s allowlistem (výchozí jen `api.anthropic.com:443`), interní síť `backend` bez přístupu ven (D72).
+- **Zpřísnění kontejnerů** agentů, stagingu, egress a CI: bez root práv, read-only rootfs, bez capabilities, limity (D74).
+- **`scripts/check-guardrails.sh`:** 63 kontrol přes `docker inspect` (Docker socket, zpřísnění, zapisovatelný `HOME`, API klíč, sítě).
+- **Gitea:**
+  - robot `factory-bot` bez admin práv
+  - chráněná `main`
+  - CI přes Gitea Actions (služba `ci`, workflow v `target-shop/.gitea/workflows/ci.yml`)
+  - merge jen správcem a se zelenou CI (D75–D77)
+- **Kill switch:** tlačítko „Zastavit továrnu“ v dashboardu a API, banner s uvolněním (D78).
+- **Okamžitá eskalace** při 401/403/404 od API (D79).
+- **Úklid** pracovních kopií a sestavení, příkaz `cleanup_workspaces` (D80).
+- **Oprava:** tmpfs pro `HOME` runneru vznikal s vlastníkem root, takže Claude Code odmítal `Write`. Živý běh #14 (varianta B) kvůli tomu skončil eskalací. Opraveno a guardrails to nově kontrolují.
+
+### Ověření (vše v Dockeru, 2026-12-03)
+| Část | pytest | mypy --strict | ruff check / format |
+| --- | --- | --- | --- |
+| `factory` | 228 passed | bez chyb (79 souborů) | čisté |
+| `agent-sandbox` | 37 passed | bez chyb | čisté |
+| `agent-runner` | 36 passed | bez chyb | čisté |
+| `staging` | 3 passed | bez chyb | čisté |
+| `egress` | 7 passed | bez chyb | čisté |
+| `target-shop` | 17 passed | – | – |
+| `check-guardrails.sh` | všech 63 kontrol ✓ | | |
+| čistý klon bez `.env` | všech 12 služeb, `gitea-init` OK, runner CI online, health OK za 27 s (s hotovými images) | | |
+
+**Naostro bez modelu:**
+- **Egress:** přímo ven nic, přes proxy jen API modelu, `pypi.org` 403.
+- **Gitea:** push robota do `main` 403, merge robotem 405, CI na PR za 12 s, merge během běžící CI odmítnut.
+- **Kill switch:** se skutečným Celery (purge, inspect/revoke).
+- **Úklid:** smazal 11 starých pracovních kopií a 10 sestavení.
+
+**Živě s modelem (`claude-opus-5-5`, po zpřísnění):**
+| Běh | Varianta | Ticket | Výsledek | CI na PR | Cena |
+| --- | --- | --- | --- | --- | --- |
+| #13 | A | sleva z DPH | PR #2, všech 5 kroků na 1. pokus, 161 s do konce validace | ✓ | $0,207 |
+| #14 | B | záporná kvantita | eskalace po 3 pokusech (chyba `HOME`, viz výše) | – | $0,327 |
+| #15 | B | záporná kvantita (po opravě) | PR #3, všech 5 kroků na 1. pokus, 165 s do konce validace | ✓ | $0,288 |
+
+Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
+
+### Zbývá (M7)
+- dashboard s metrikami a grafy A/B
+- HTMX polling
+- replay pro demo (včetně smyček review a holdoutu, které naostro nenastaly)
+- README a tutoriál
+- záznam dema
+
+### Známé problémy a poznámky
+- **Proxy a TLS:** egress filtruje podle cíle CONNECT. Obsah TLS tunelu nevidí, a tak nezabrání ani exfiltraci dat na povolený host (API modelu).
+- **mypy v CI e-shopu** je jen informativní, protože legacy kód má chyby typů už v původním stavu.
+- **PR #2 a #3** v Gitea čekají na lidskou bránu, PR #1 bylo zkušební PR pro CI a je zavřené.
+- **Čistý Debian 13:** kritérium „do 5 minut“ závisí hlavně na stažení a sestavení images. Na tomto stroji s cache to trvá 27 s.
