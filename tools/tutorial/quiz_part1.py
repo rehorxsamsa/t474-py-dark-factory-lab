@@ -319,6 +319,34 @@ QUIZ_3 = [
         "Proč se v detailu běhu dá rozbalit „Audit volání agenta“?",
         "Splňuje funkční požadavek 9: každé rozhodnutí továrny jde zpětně dohledat. Uvidíš přesný prompt, každé volání nástroje s výsledkem, strukturovaný výstup, tokeny, cenu a model. Je to hlavní nástroj při ladění promptů i infrastruktury.",
     ),
+    (
+        "Jaké tabulky drží stav továrny a jak spolu souvisí?",
+        "Čtyři tabulky aplikace `web`: `web_ticket` 1 : N `web_run` 1 : N `web_step` 1 : 0..1 `web_agentcall`. Ticket je zadání, běh jeden průchod továrnou, krok jeden přechod automatu a audit jedno volání modelu.",
+    ),
+    (
+        "Proč má jeden ticket víc běhů, a ne jeden?",
+        "Stejný ticket jde spustit variantou A, B i jako replay a každý pokus má vlastní stav, cenu, PR a metriky. Kdyby běh byl sloupec ticketu, srovnání A/B i historie pokusů by se ztratily.",
+    ),
+    (
+        "Proč je vazba krok → audit 1 : 0..1 s `UNIQUE (step_id)`?",
+        "Audit vzniká jen u kroků, které udělal model. Kroky orchestrátoru (Integrátor, merge, eskalace) audit nemají. Unikátní cizí klíč v databázi zaručí, že jeden krok nemá dva audity, i kdyby se v kódu objevila chyba.",
+    ),
+    (
+        "Proč je `cost_usd` typu `numeric(12, 6)` a ne `float`?",
+        "`float` neumí přesně zapsat desetinné částky a součty desítek volání by se rozcházely v posledních řádech. `numeric` počítá přesně a šest desetinných míst stačí i na zlomky centu za jedno volání. Je to stejná chyba, jakou má záměrně legacy e-shop.",
+    ),
+    (
+        "Proč jsou `tools` a `result` v auditu `jsonb`?",
+        "Seznam nástrojů a strukturovaný výsledek agenta mají u každé role jiný tvar a vždy se čtou celé. `jsonb` je uloží bez další tabulky pro každou roli a PostgreSQL v nich přesto umí vyhledávat.",
+    ),
+    (
+        "Co se stane s běhy a auditem, když smažeš ticket?",
+        "Smažou se taky: vazby mají `on_delete=CASCADE`. V databázi tak nezůstanou osiřelé běhy ani audity bez ticketu.",
+    ),
+    (
+        "Co v databázi továrny není a kde to je?",
+        "Krátkodobý stav: zámky běhů a slotů stagingu, příznak kill switch a fronta Celery jsou v Redisu. Holdout scénáře jsou soubory v `holdout/` a kód e-shopu je v Gitea. Databáze drží jen trvalý stav a audit.",
+    ),
 ]
 
 GLOSSARY_3 = [
@@ -386,6 +414,27 @@ GLOSSARY_3 = [
     (
         "Test-first",
         "Princip, že nejdřív vznikne červený test dokazující chybu a teprve pak oprava.",
+    ),
+    (
+        "ERD",
+        "Entity-relationship diagram: obrázek tabulek, jejich sloupců a vazeb. V kapitole 3 je vygenerovaný z Mermaid zápisu jako SVG.",
+    ),
+    (
+        "Cizí klíč (FK)",
+        "Sloupec, který odkazuje na řádek jiné tabulky, třeba `web_run.ticket_id` → `web_ticket.id`. Databáze hlídá, že odkaz existuje.",
+    ),
+    (
+        "Kardinalita",
+        "Kolik řádků jedné tabulky patří k řádku druhé: ticket 1 : N běhy, krok 1 : 0..1 audit.",
+    ),
+    ("`CASCADE`", "Pravidlo mazání: se smazaným ticketem zmizí i jeho běhy, kroky a audit."),
+    (
+        "`numeric`",
+        "Přesný desetinný typ PostgreSQL. Továrna v něm ukládá ceny, aby se součty nezaokrouhlovaly jako u `float`.",
+    ),
+    (
+        "`jsonb`",
+        "Binární JSON v PostgreSQL. Ukládá seznam nástrojů a strukturovaný výsledek agenta s proměnlivým tvarem.",
     ),
 ]
 

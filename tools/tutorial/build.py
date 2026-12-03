@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import erd  # noqa: E402
 from quiz import GLOSSARY, QUIZ  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -198,11 +199,21 @@ def markdown(text: str, chapter: str) -> tuple[str, str, list[tuple[str, str]]]:
             while i < len(lines) and not lines[i].startswith("```"):
                 code.append(lines[i])
                 i += 1
-            out.append(
+            source = chr(10).join(code)
+            pre = (
                 f'<pre data-lang="{html.escape(lang)}"><button class="copy" type="button" '
                 f'aria-label="Zkopírovat kód">Kopírovat</button><code>'
-                f"{highlight(chr(10).join(code), lang)}</code></pre>"
+                f"{highlight(source, lang)}</code></pre>"
             )
+            if lang == "mermaid" and source.lstrip().startswith("erDiagram"):
+                out.append(
+                    f'<figure class="diagram">{erd.render(source)}<figcaption>Relační schéma '
+                    "databáze (najetím myší na sloupec uvidíš poznámku)</figcaption></figure>"
+                    f'<details class="source"><summary>Zdroj diagramu (Mermaid)</summary>{pre}'
+                    "</details>"
+                )
+            else:
+                out.append(pre)
             i += 1
         elif line.startswith("# "):
             flush()

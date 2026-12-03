@@ -101,6 +101,23 @@ figure { margin: 24px 0; }
 figure img { width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border);
   box-shadow: var(--shadow); cursor: zoom-in; }
 figcaption { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 8px; }
+.diagram { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; box-shadow: var(--shadow); }
+.erd { width: 100%; height: auto; display: block; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.erd-body { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+.erd-head { fill: var(--accent); }
+.erd-title { fill: #fff; font-weight: 700; font-size: 15px; }
+.erd-col { fill: var(--text); font-size: 13px; }
+.erd-strong { font-weight: 700; }
+.erd-type { fill: var(--muted); font-size: 12px; }
+.erd-pk { fill: #f59e0b; } .erd-fk { fill: #38bdf8; }
+.erd-key { fill: #0f172a; font-size: 9px; font-weight: 700; }
+.erd-rel line { stroke: var(--muted); stroke-width: 1.6; }
+.erd-hole { fill: var(--surface); stroke: var(--muted); stroke-width: 1.6; }
+.erd-label { fill: var(--muted); font-size: 12px; }
+.erd g:hover > .erd-col { fill: var(--accent); }
+details.source { margin-top: -8px; }
+details.source pre { margin: 0 12px 12px; }
 .hero img { box-shadow: 0 10px 40px rgba(15,23,42,.18); }
 .how { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 4px 24px 12px; box-shadow: var(--shadow); }
