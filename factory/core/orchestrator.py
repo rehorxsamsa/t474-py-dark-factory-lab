@@ -20,6 +20,7 @@ from core.agents import (
     RunContext,
 )
 from core.git_hosting import FileChange, GitHosting, GitHostingError
+from core.holdout import UNVERIFIED_WARNING
 from core.limits import LimitGuard, RunUsage
 from core.run_machine import InvalidTransitionError, RunEvent, RunState, next_state
 from core.runs import Clock, NeverStopped, RunRepository, RunSnapshot, StepRecord, StopSwitch
@@ -272,6 +273,8 @@ class Orchestrator:
             reason = f"Integrace selhala: {exc}"
             return _Decision(RunEvent.ESCALATE, replace(run, end_reason=reason), reason)
         note = f"Holdout scénáře prošly, otevřen PR #{pr.number}."
+        if UNVERIFIED_WARNING in holdout_summary:
+            note = f"{note} {UNVERIFIED_WARNING}"
         return _Decision(RunEvent.HOLDOUT_PASSED, replace(run, pull_request=pr), note)
 
     def _pr_body(self, run: RunSnapshot, files: Sequence[FileChange], holdout_summary: str) -> str:

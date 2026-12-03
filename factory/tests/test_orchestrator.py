@@ -17,6 +17,7 @@ from core.agents import (
 )
 from core.fake_runner import FakeAgentRunner
 from core.git_hosting import FakeGitHosting, FileChange
+from core.holdout import UNVERIFIED_WARNING
 from core.limits import LimitGuard, RunLimits
 from core.orchestrator import Orchestrator, is_test_path
 from core.run_machine import InvalidTransitionError, RunState
@@ -502,3 +503,13 @@ def test_patch_must_pass_lint_like_ci() -> None:
     assert any("Kód neprojde lintem" in note for note in factory.notes())
     assert workspace.reverts == 1
     assert factory.runner.roles_called().count(R.PROGRAMMER) == 2
+
+
+def test_unverified_fix_is_flagged_in_pr_and_timeline() -> None:
+    summary = f"Holdout: 7/20 scénářů prošlo; opravené skupiny: žádná. {UNVERIFIED_WARNING}"
+    factory = make_factory({R.VALIDATOR: [result(O.PASSED, summary=summary)]})
+
+    factory.run_to_end()
+
+    assert UNVERIFIED_WARNING in factory.git.pull_requests[0].body
+    assert any(UNVERIFIED_WARNING in note for note in factory.notes())

@@ -2,7 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from core.holdout import MISSING, ScenarioResult, compare_body, evaluate, json_path, matches
+from core.holdout import (
+    MISSING,
+    UNVERIFIED_WARNING,
+    ScenarioResult,
+    compare_body,
+    evaluate,
+    json_path,
+    matches,
+)
 from runners.validator import load_scenarios
 
 HOLDOUT = Path("/holdout")
@@ -54,6 +62,18 @@ def test_fix_of_one_group_without_regression_passes() -> None:
     assert verdict.passed
     assert "opravené skupiny: sleva" in verdict.summary
     assert verdict.feedback == ""
+    assert UNVERIFIED_WARNING not in verdict.summary
+
+
+def test_fix_without_any_improved_group_passes_but_is_flagged() -> None:
+    """Bug 7 has no scenario (D60): its fix must pass, but the human must see it (D106)."""
+    baseline = [result("r1", "regrese", True), result("s1", "sleva", False)]
+
+    verdict = evaluate(baseline, baseline)
+
+    assert verdict.passed
+    assert "opravené skupiny: žádná" in verdict.summary
+    assert UNVERIFIED_WARNING in verdict.summary
 
 
 def test_regression_fails() -> None:

@@ -52,6 +52,13 @@ class Verdict:
     report: str
 
 
+# A fix that improves no group passes (nothing regressed; bug 7 has no scenario, D60/D95),
+# but the human at the gate must see that no hidden scenario confirmed it (D106).
+UNVERIFIED_WARNING = (
+    "⚠ Opravu neověřil žádný skrytý scénář – u lidské brány ji zkontroluj pečlivěji."
+)
+
+
 def json_path(data: Any, path: str) -> Any:
     """`totals.total`, `items.0.quantity`, `items.length`, `length`; MISSING if absent."""
     current = data
@@ -111,6 +118,8 @@ def evaluate(baseline: Sequence[ScenarioResult], current: Sequence[ScenarioResul
         f"{', '.join(improved) or 'žádná'}; regrese: {len(regressions)}, "
         f"neúplně opravené: {len(incomplete)}."
     )
+    if passed and not improved:
+        summary = f"{summary} {UNVERIFIED_WARNING}"
     problems = [
         *(
             f"Regrese – skrytý scénář „{r.title}“ dřív procházel, teď ne: {r.detail}"
