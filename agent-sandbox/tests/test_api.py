@@ -123,6 +123,16 @@ def test_full_fix_cycle(prepared: TestClient) -> None:
     assert "+    return amount * 1.21" in diff
 
 
+def test_lint_checks_tests_like_ci(prepared: TestClient) -> None:
+    assert prepared.post("/workspaces/1/lint").json()["passed"] is True
+
+    write(prepared, "reproducer", "tests/test_style.py", 'def test_x():\n    assert "%d" % 1\n')
+
+    lint = prepared.post("/workspaces/1/lint").json()
+    assert lint["passed"] is False
+    assert "tests/test_style.py" in lint["detail"]
+
+
 def test_revert_discards_changes_since_checkpoint(prepared: TestClient) -> None:
     write(prepared, "reproducer", "tests/test_vat.py", RED_TEST)
     prepared.post("/workspaces/1/checkpoint")

@@ -211,12 +211,18 @@ class Orchestrator:
             return _Decision(None, run, "Test-first: Reproduktor nedodal testovací soubor.")
         try:
             check = self._workspace.verify_red(run.id, test_file)
-            if check.red:
+            lint = self._workspace.lint(run.id) if check.red else None
+            if lint is not None and not lint.passed:
+                self._workspace.revert(run.id)  # the next attempt starts from a clean copy
+            elif check.red:
                 self._workspace.checkpoint(run.id)
         except WorkspaceError as exc:
             return _Decision(None, run, f"Ověření reprodukčního testu selhalo: {exc}")
         if not check.red:
             note = f"Test-first: {test_file} na původním kódu neselhává ({check.detail})."
+            return _Decision(None, run, note)
+        if lint is not None and not lint.passed:
+            note = f"Test {test_file} neprojde lintem jako v CI (ruff check): {lint.detail}"
             return _Decision(None, run, note)
         note = f"Červený test {test_file} dokazuje chybu ({check.detail})."
         return _Decision(RunEvent.TEST_RED, replace(run, test_file=test_file), note)
@@ -237,6 +243,14 @@ class Orchestrator:
                 self._workspace.revert(run.id)
                 return _Decision(
                     None, run, f"Testy po opravě neprošly, patch vrácen: {suite.detail}"
+                )
+            lint = self._workspace.lint(run.id)
+            if not lint.passed:
+                self._workspace.revert(run.id)
+                return _Decision(
+                    None,
+                    run,
+                    f"Kód neprojde lintem jako v CI (ruff check), patch vrácen: {lint.detail}",
                 )
             diff = self._workspace.diff(run.id)
         except WorkspaceError as exc:

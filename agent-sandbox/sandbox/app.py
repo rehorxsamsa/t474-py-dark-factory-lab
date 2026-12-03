@@ -157,6 +157,16 @@ def create_app(workspaces: Workspaces) -> FastAPI:
                 raise missing(run_id) from exc
             return SuiteOutcome(passed=result.exit_code == 0, detail=result.output)
 
+    @app.post("/workspaces/{run_id}/lint")
+    def lint(run_id: int) -> SuiteOutcome:
+        """Lint of shop/ and tests/ exactly as in CI, so that a PR never fails on style."""
+        with workspaces.locked(run_id):
+            try:
+                result = workspaces.lint(run_id)
+            except WorkspaceNotFoundError as exc:
+                raise missing(run_id) from exc
+            return SuiteOutcome(passed=result.exit_code == 0, detail=result.output)
+
     @app.post("/workspaces/{run_id}/release")
     def release(run_id: int, request: ReleaseRequest) -> Release:
         with workspaces.locked(run_id):

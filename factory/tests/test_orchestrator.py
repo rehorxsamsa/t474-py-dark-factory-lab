@@ -475,3 +475,30 @@ def test_working_copy_is_discarded_after_rejection_too() -> None:
     run = factory.run_to_end()
 
     assert factory.workspace.discarded == [run.id]
+
+
+def test_reproducer_test_must_pass_lint_like_ci() -> None:
+    """A red test that ruff rejects would fail CI on the pull request (seen live, run #34)."""
+    workspace = FakeWorkspace(lint=[False])
+    factory = make_factory(workspace=workspace)
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.PR_OPEN
+    assert any("neprojde lintem" in note for note in factory.notes())
+    assert workspace.reverts == 1  # the rejected test is thrown away before the retry
+    assert factory.runner.roles_called().count(R.REPRODUCER) == 2
+    retry = [ctx for role, ctx in factory.runner.calls if role is R.REPRODUCER][1]
+    assert "UP031" in retry.feedback
+
+
+def test_patch_must_pass_lint_like_ci() -> None:
+    workspace = FakeWorkspace(lint=[True, False])
+    factory = make_factory(workspace=workspace)
+
+    run = factory.run_to_end()
+
+    assert run.state is RunState.PR_OPEN
+    assert any("Kód neprojde lintem" in note for note in factory.notes())
+    assert workspace.reverts == 1
+    assert factory.runner.roles_called().count(R.PROGRAMMER) == 2

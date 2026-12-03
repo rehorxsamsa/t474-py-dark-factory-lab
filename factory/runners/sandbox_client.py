@@ -66,6 +66,10 @@ class SandboxClient:
         body = self._request("POST", f"/workspaces/{run_id}/suite")
         return SuiteResult(bool(body["passed"]), _tail(str(body["detail"])))
 
+    def lint(self, run_id: int) -> SuiteResult:
+        body = self._request("POST", f"/workspaces/{run_id}/lint")
+        return SuiteResult(bool(body["passed"]), _tail(str(body["detail"])))
+
     def discard(self, run_id: int) -> None:
         self._request("DELETE", f"/workspaces/{run_id}")
 

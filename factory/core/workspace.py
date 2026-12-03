@@ -49,6 +49,10 @@ class Workspace(Protocol):
 
     def run_suite(self, run_id: int) -> SuiteResult: ...
 
+    def lint(self, run_id: int) -> SuiteResult:
+        """`ruff check` of code and tests, the same as the repository's CI."""
+        ...
+
     def changes(self, run_id: int) -> tuple[FileChange, ...]:
         """Every file that differs from the original repository, for the pull request."""
         ...
@@ -71,11 +75,13 @@ class FakeWorkspace:
         red: Sequence[bool] = (),
         changed: Sequence[tuple[str, ...]] = (),
         suite: Sequence[bool] = (),
+        lint: Sequence[bool] = (),
         fail: bool = False,
     ) -> None:
         self._red = list(red)
         self._changed = list(changed)
         self._suite = list(suite)
+        self._lint = list(lint)
         self._fail = fail
         self.prepared: set[int] = set()
         self.checkpoints = 0
@@ -107,6 +113,11 @@ class FakeWorkspace:
         self._maybe_fail()
         passed = self._suite.pop(0) if self._suite else True
         return SuiteResult(passed, "all passed" if passed else "1 failed")
+
+    def lint(self, run_id: int) -> SuiteResult:
+        self._maybe_fail()
+        passed = self._lint.pop(0) if self._lint else True
+        return SuiteResult(passed, "All checks passed!" if passed else "UP031 percent format")
 
     def diff(self, run_id: int) -> str:
         self._maybe_fail()

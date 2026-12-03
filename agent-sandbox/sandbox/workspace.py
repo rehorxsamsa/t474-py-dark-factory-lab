@@ -19,6 +19,7 @@ BASELINE_TAG = "factory-baseline"
 MAX_OUTPUT_CHARS = 20_000
 IGNORED = ("__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", "*.pyc")
 PRODUCTION_DIR = "shop"
+TESTS_DIR = "tests"
 
 
 class WorkspaceNotFoundError(Exception):
@@ -174,6 +175,24 @@ class Workspaces:
                 "--output-format",
                 "concise",
                 PRODUCTION_DIR,
+            ],
+        )
+
+    def lint(self, run_id: int) -> CommandResult:
+        """`ruff check` of code and tests – the same check the repository's CI runs."""
+        path = self.require(run_id)
+        return self._run(
+            path,
+            [
+                sys.executable,
+                "-m",
+                "ruff",
+                "check",
+                "--no-cache",
+                "--output-format",
+                "concise",
+                PRODUCTION_DIR,
+                TESTS_DIR,
             ],
         )
 
