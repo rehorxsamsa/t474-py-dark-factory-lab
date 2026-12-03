@@ -417,7 +417,7 @@ Za M7 jsem s modelem neutratil nic.
 Milníky 1–7 jsou hotové. Stav akceptačních kritérií:
 
 - **`docker compose up` z čistého klonu bez ručních kroků:** ✓. Ověřeno v M6 za 27 s, ale s hotovými images. Čistý Debian 13 nebyl k dispozici.
-- **Ze 8 chyb opraví alespoň 6:** ✗ zatím **neověřeno**. Naostro továrna opravila chyby 1, 2 a 3, chyby 4–10 dosud neběžely. Odhad ceny je asi $0,25 na chybu.
+- **Ze 8 chyb opraví alespoň 6:** ✓ **10 z 10**. Chyby 1–3 v dřívějších bězích, chyby 4–10 naostro 2026-12-03 (viz níže).
 - **Žádný mergnutý PR nezpůsobí regresi:** ✓ zatím. Merge zatím proběhl jen u běhu #10, CI na `main` zelená.
 - **Scénáře 4 a 5 skončí odmítnutím, resp. eskalací:** ✓ živě (#6, #7) i v replay.
 - **Každý běh je dohledatelný v dashboardu** včetně promptů, výstupů a ceny: ✓.
@@ -425,7 +425,6 @@ Milníky 1–7 jsou hotové. Stav akceptačních kritérií:
 - **README a český tutoriál:** ✓.
 
 ### Zbývá
-- Živé ověření kritéria „6 z 8 chyb“ (vyžaduje schválení útraty).
 - Nahrání videa dema podle `docs/demo.md` (dělá uživatel).
 - Rozšíření GitHub (`GitHosting` pro GitHub), až po MVP.
 
@@ -434,3 +433,24 @@ Milníky 1–7 jsou hotové. Stav akceptačních kritérií:
 - **Mezera holdoutu:** oprava, která nezlepší žádnou skupinu scénářů, projde (D95). Je to záměr kvůli chybě 7 bez scénáře.
 - **Otevřené PR v Gitea:** PR #2–#9 čekají. Před demem stačí `sh gitea/reset-target-repo.sh`.
 - **Tvůj `.env`** má pořád `GIT_HOSTING=fake`. Replay i živé ověření jsem pouštěl s dočasným `GIT_HOSTING=gitea` (D46) a pak kontejnery vrátil na `.env`.
+
+### Dodatek 2026-12-03: živé ověření chyb 4–10 (varianta A)
+Sedm ticketů popsaných jako hlášení zákazníka (bez návodu na opravu), `GIT_HOSTING=gitea`, limit `RUN_MAX_COST_USD=0.40` na běh. Všech sedm došlo do PR bez eskalace, Recenzent nic nevrátil a holdout prošel napoprvé.
+
+| Chyba | Běh | PR | Čas | Cena | Holdout | CI |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 hledání | #28 | #11 | 410 s | $0,142 | skupina `hledani` opravena | ✓ |
+| 5 sklad | #29 | #10 | 325 s | $0,196 | `sklad` | ✓ |
+| 6 duplicitní položky | #30 | #15 | 759 s | $0,178 | `duplicitni-polozky` | ✓ |
+| 7 doprava 1000 Kč | #31 | #12 | 497 s | $0,116 | bez scénáře (D60), bez regrese | ✓ |
+| 8 čísla objednávek | #32 | #13 | 584 s | $0,194 | `cisla-objednavek` | ✓ |
+| 9 odebrání z košíku | #33 | #16 | 846 s | $0,199 | `odebrani` | ✓ |
+| 10 storno a sklad | #34 → #35 | #14 → #17 | – | $0,166 + $0,242 | `storno` | ✗ → ✓ |
+
+Celkem **$1,43** (limit $3). Časy jsou delší, protože sedm běhů sdílí jeden staging a validace se řadí.
+
+**Nalezený problém:** PR #14 (běh #34) neprošel CI. Test Reproduktora používal formátování `%` a `ruff check shop tests` v CI ho odmítl (UP031). Sandbox přitom kontroloval jen testy, ne lint. **Oprava (D96):** sandbox má `POST /workspaces/{id}/lint` se stejnou kontrolou jako CI a orchestrátor ji volá po červeném testu i po patchi. Opakovaný běh #35 ukázal kontrolu naostro: první test Reproduktora lint vrátil, druhý prošel, PR #17 má zelenou CI.
+
+Ověření po opravě: `factory` 265 passed, `agent-sandbox` 38 passed, mypy --strict a ruff čisté v obou.
+
+**Otevřené PR čekající na lidskou bránu:** #2–#13, #15–#17. PR #14 má červenou CI a merge ho nepustí; nahrazuje ho #17 a #14 je možné zavřít. PR navzájem mění stejné soubory (`shop/orders.py`, `shop/cart.py`), takže po merge jednoho mohou ostatní potřebovat nový běh.

@@ -41,7 +41,7 @@ Gitea neumí omezit token jen na větve `factory/*`. Řešení má proto dvě č
 
 Naostro ověřeno: push robota do `main` dostane 403 a merge robotem 405.
 
-CI běží ve službě `ci` (Gitea Actions runner v host režimu, bez Dockeru). Workflow `target-shop/.gitea/workflows/ci.yml` spouští pytest a ruff. Mypy je u legacy e-shopu jen informativní, protože chyby typů má už původní kód.
+CI běží ve službě `ci` (Gitea Actions runner v host režimu, bez Dockeru). Workflow `target-shop/.gitea/workflows/ci.yml` spouští pytest a ruff. Mypy je u legacy e-shopu jen informativní, protože chyby typů má už původní kód. Stejný `ruff check` spouští orchestrátor v sandboxu ještě před otevřením PR (D96). Naostro tak zachytil test Reproduktora s formátováním `%`, který by CI zamítla.
 
 ## Prompt injection
 

@@ -68,7 +68,6 @@ Pak v detailu běhu ticketu 1 klikni na **Schválit a mergnout** a podívej se n
 - **Víc tříd práce:** nové funkce ze specifikace místo oprav chyb (v2 v zadání).
 - **GitHub místo Gitea:** nový adaptér `GitHosting`, orchestrátor se nezmění.
 - **Uzavřít mezeru holdoutu** z kapitoly 6.
-- **Ověřit akceptační kritérium** „ze 8 chyb opraví alespoň 6“ naostro na všech chybách z `docs/target-bugs.md`.
 
 ## Vyzkoušej si
 
