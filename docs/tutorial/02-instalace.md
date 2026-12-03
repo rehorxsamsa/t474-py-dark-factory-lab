@@ -22,11 +22,11 @@ Hotovo je, když `http://localhost:8080/api/health` vrátí `"ok": true`.
 
 | Adresa | Co tam je |
 | --- | --- |
-| http://localhost:8080 | dashboard |
-| http://localhost:8080/metrics | metriky a srovnání A/B |
-| http://localhost:8080/api/docs | REST API (Swagger) |
-| http://localhost:3000 | Gitea (`factory` / `factory-demo-pass`) |
-| http://localhost:8081 | Adminer (server `db`, uživatel, heslo i databáze `factory`) |
+| <http://localhost:8080> | dashboard |
+| <http://localhost:8080/metrics> | metriky a srovnání A/B |
+| <http://localhost:8080/api/docs> | REST API (Swagger) |
+| <http://localhost:3000> | Gitea (`factory` / `factory-demo-pass`) |
+| <http://localhost:8081> | Adminer (server `db`, uživatel, heslo i databáze `factory`) |
 
 ## Služby
 

@@ -4,7 +4,7 @@
 
 Srdcem továrny je **orchestrátor** (`factory/core/orchestrator.py`): obyčejná třída v Pythonu, deterministická a pokrytá testy. Rozhoduje, kterou roli zavolat, ověřuje fakta, počítá pokusy a hlídá limity. Model jen odpovídá na úkol jedné role. O tom, co se stane dál, nerozhoduje.
 
-```
+```text
 Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor → Integrátor → PR → Člověk
 ```
 

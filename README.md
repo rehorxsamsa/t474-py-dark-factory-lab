@@ -24,6 +24,7 @@ docker compose up -d --build
 ```
 
 Při prvním startu se automaticky provede:
+
 - migrace databáze,
 - založení 5 demo ticketů ze zadání (ve stavu `new`),
 - založení správce `factory` a robota `factory-bot` v Gitea,
@@ -32,14 +33,14 @@ Při prvním startu se automaticky provede:
 
 | Adresa | Co tam je |
 | --- | --- |
-| http://localhost:8080 | dashboard: běhy, tickety, tlačítko Spustit |
-| http://localhost:8080/tickets/new | formulář nového ticketu |
-| http://localhost:8080/runs/1 | detail běhu: časová osa, audit agentů, stav CI, „Schválit a mergnout“ |
-| http://localhost:8080/metrics | metriky ze zadání a grafy srovnání variant A/B |
-| http://localhost:8080/api/docs | REST API (Swagger) |
-| http://localhost:8080/api/health | stav databáze a Redisu |
-| http://localhost:3000 | Gitea – přihlášení `factory` / `factory-demo-pass`, repozitář `factory/target-shop` |
-| http://localhost:8081 | Adminer – server `db`, uživatel `factory`, heslo `factory`, databáze `factory` |
+| <http://localhost:8080> | dashboard: běhy, tickety, tlačítko Spustit |
+| <http://localhost:8080/tickets/new> | formulář nového ticketu |
+| <http://localhost:8080/runs/1> | detail běhu: časová osa, audit agentů, stav CI, „Schválit a mergnout“ |
+| <http://localhost:8080/metrics> | metriky ze zadání a grafy srovnání variant A/B |
+| <http://localhost:8080/api/docs> | REST API (Swagger) |
+| <http://localhost:8080/api/health> | stav databáze a Redisu |
+| <http://localhost:3000> | Gitea – přihlášení `factory` / `factory-demo-pass`, repozitář `factory/target-shop` |
+| <http://localhost:8081> | Adminer – server `db`, uživatel `factory`, heslo `factory`, databáze `factory` |
 
 Porty 8080 a 8081 používají i ostatní projekty ve workspace. Jiný běžící projekt proto nejdřív zastav příkazem `docker compose down`.
 
@@ -47,7 +48,7 @@ Heslo PostgreSQL se nastaví jen při prvním vytvoření volume. Pokud ho pozd�
 
 ## Jak běh funguje
 
-```
+```text
 Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor → PR → Člověk: Schválit a mergnout
 ```
 
@@ -93,6 +94,7 @@ AGENT_RUNNER=api             # varianta A; sdk = varianta B
 Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`ANTHROPIC_EFFORT`, `AGENT_MAX_TURNS`, `RUN_MAX_COST_USD` …) jsou v `.env.example`.
 
 **Varianta A** (`AGENT_RUNNER=api`):
+
 - Agenti pracují ve službě `agent-sandbox`: každý běh má vlastní kopii repozitáře e-shopu z Gitea.
 - Agenti nemají shell, jen 6 pojmenovaných nástrojů podle role:
   - Triage jen čte,
@@ -101,17 +103,20 @@ Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`A
 - Orchestrátor si v sandboxu sám ověří, že test na původním kódu selhává, že oprava nesáhla na testy a že je celá sada zelená.
 
 **Kde je kód:**
+
 - smyčka tool use: `factory/runners/api_runner.py`
 - prompty rolí: `prompts/`
 
 Demo ticket 1 tak projde za ~70 s a ~$0,18.
 
 **Varianta B** (`AGENT_RUNNER=sdk`):
+
 - Stejné role, prompty i pravidla, ale smyčku řídí Claude Agent SDK ve službě `agent-runner`. Ta má vlastní API klíč.
 - Agent používá vestavěné nástroje `Read`, `Glob`, `Grep`, `Write` a `Edit`. Shell nemá, pytest, ruff a mypy spouští přes sandbox, takže kód psaný modelem nikdy neběží vedle API klíče.
 - Kód je v `agent-runner/runner/`.
 
 **Srovnání A/B:**
+
 - Stejný ticket spustíš oběma variantami přes výběr varianty u tlačítka **Spustit** v dashboardu, nebo `POST /api/tickets/{id}/runs?runner=api|sdk`.
 - Varianta je uložená u každého běhu.
 - Stránka **Metriky** (`/metrics`, `GET /api/metrics?period=7d|30d|all`) počítá sedm metrik ze zadání zvlášť pro A, B a dohromady:
@@ -194,7 +199,7 @@ sh scripts/check-guardrails.sh                 # guardrails běžící továrny
 
 ## Struktura
 
-```
+```text
 factory/        Django projekt (config/, core/ doména bez frameworku, runners/ agenti a replay, recordings/ záznamy pro demo, web/, tasks/, tests/)
 target-shop/    cílový Flask e-shop + jeho testy
 gitea/          inicializace Gitea a reset demo repozitáře (reset-target-repo.sh)

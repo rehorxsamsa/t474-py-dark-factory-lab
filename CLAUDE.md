@@ -82,7 +82,7 @@ docker compose run --rm --no-deps -v "$PWD/agent-sandbox:/w" -w /w agent-sandbox
 
 ## Struktura složek
 
-```
+```text
 t474-py-dark-factory-lab/
 ├── docker-compose.yml
 ├── .env.example

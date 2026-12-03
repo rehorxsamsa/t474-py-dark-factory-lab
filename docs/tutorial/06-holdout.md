@@ -37,7 +37,7 @@ Validátor (`factory/runners/validator.py`) nepotřebuje LLM, a proto je opakova
 
 Když scénář selže, Programátor dostane jen název scénáře a rozdíl „čekáno × vráceno“, ne YAML (D61):
 
-```
+```text
 Neúplná oprava – skrytý scénář „3× USB kabel – DPH a celková cena na haléře (ROUND_HALF_UP)“
 selhal: krok 2 GET /api/cart: totals.vat čekáno 56.39, vráceno 56.38
 ```

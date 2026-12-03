@@ -1,0 +1,14 @@
+// markdownlint pro dokumentaci projektu (spouští se v Dockeru, viz README → Ověření).
+{
+  "config": {
+    "default": true,
+    // Česká próza se nezalamuje na 80 znaků.
+    "MD013": false,
+    // progress.md a decisions.md opakují podnadpisy v každém milníku.
+    "MD024": { "siblings_only": true },
+    // Tabulky s kódem a odkazy v README.
+    "MD033": false
+  },
+  // zadani.md je zadání od uživatele, prompts/ jsou systémové prompty modelu, ne dokumentace.
+  "ignores": ["docs/zadani.md", "prompts/**", ".playwright-mcp/**", "**/node_modules/**", ".venv/**"]
+}

@@ -20,9 +20,9 @@ sh scripts/check-guardrails.sh       # 63 kontrol izolace, má skončit „Guard
 - V `.env` nastav `GIT_HOSTING=gitea` (PR v Gitea). Pro živý ticket 1 přidej `ANTHROPIC_API_KEY` a `AGENT_RUNNER=api`.
 - Předem přehraj tickety 2 a 5: v dashboardu u ticketu vyber „záznam – bez modelu“ → **Spustit**.
 - Otevři si záložky:
-  - http://localhost:8080 (dashboard)
-  - http://localhost:8080/metrics
-  - http://localhost:3000/factory/target-shop/pulls (Gitea, `factory` / `factory-demo-pass`)
+  - <http://localhost:8080> (dashboard)
+  - <http://localhost:8080/metrics>
+  - <http://localhost:3000/factory/target-shop/pulls> (Gitea, `factory` / `factory-demo-pass`)
 - Smyčky (tickety 2 a 3) nech přehrávat s `REPLAY_STEP_SECONDS=2`, aby šly v dashboardu sledovat.
 
 ## Průběh

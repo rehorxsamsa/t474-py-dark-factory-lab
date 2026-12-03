@@ -13,6 +13,7 @@
 ## Milník 1 – kostra (2026-12-01)
 
 ### Hotovo
+
 - **Docker Compose** se službami `factory`, `worker`, `db`, `redis`, `gitea`, `gitea-init`, `target-shop` a `adminer`. Kontejnery se jmenují `<služba>-t474`, porty jsou 8080, 8081 a 3000.
 - **Django 5.2 + Django Ninja:**
   - `POST/GET /api/tickets`, `GET /api/tickets/{id}`, `GET /api/health` (DB a Redis)
@@ -25,6 +26,7 @@
 - **Dokumentace:** `CLAUDE.md`, `README.md`, `docs/decisions.md` (D1–D19).
 
 ### Ověření (vše v Dockeru)
+
 | Příkaz | Výsledek |
 | --- | --- |
 | `docker compose up -d --build` | všechny služby běží, `/api/health` je OK |
@@ -37,10 +39,12 @@
 | první commit samostatně (bez Celery) | 24 passed, mypy, ruff i format OK |
 
 ### Zbývá (další milníky)
+
 - ~~M2~~ hotovo, viz níže.
 - ~~Seed demo ticketů~~ hotovo v M2.
 
 ### Známé problémy a poznámky
+
 - Django zatím běží přes `runserver` (D6). Gunicorn se stagingem přijde v M5.
 - Docker Hub i ghcr.io na tomhle stroji (WSL) občas vrátí chybu credential helperu. Image jsou v lokální cache a `ghcr.io/astral-sh/uv:0.13.10` je lokálně otagovaný. Na čistém stroji se stáhnou normálně.
 - Bootstrap se načítá z CDN, takže dashboard bez internetu nemá styly.
@@ -49,6 +53,7 @@
 ## Milník 2 – orchestrátor (2026-12-01)
 
 ### Hotovo
+
 - **Doména `factory/core/`** (bez Djanga a Celery):
   - `run_machine.py`: stavový automat běhu nad `python-statemachine` 3.2, schovaný za `next_state()`
   - `limits.py`: `RunLimits` a `LimitGuard` hlídají pokusy, kola review, tokeny, čas a cenu
@@ -81,6 +86,7 @@
 - **Seed:** demo tickety 1–5 se při startu založí automaticky ve stavu `new`.
 
 ### Ověření (vše v Dockeru)
+
 | Příkaz | Výsledek |
 | --- | --- |
 | `docker compose up -d --build` | všechny služby běží, `/api/health` vrací OK |
@@ -94,6 +100,7 @@
 | čistý klon bez `.env`, nová volumes | health OK za 30 s, 5 demo ticketů ve stavu `new`, replay doběhl do `pr_open`, všechny kontroly zelené |
 
 **Scénáře v testech orchestrátoru:**
+
 - hladký běh do PR a merge člověkem
 - demo 2: Recenzent vrátí práci
 - demo 3: holdout selže a oprava se zopakuje
@@ -110,6 +117,7 @@
 - audit
 
 ### Zbývá (další milníky)
+
 - **M3:**
   - `ApiAgentRunner` (vlastní smyčka tool use nad Messages API) a služba `agent-sandbox` (FastAPI exec API s allowlistem)
   - systémové prompty rolí v `prompts/`
@@ -121,6 +129,7 @@
   - M7: HTMX polling a metriky
 
 ### Známé problémy a poznámky
+
 - **Fake runner neodliší demo tickety** (D33): s `AGENT_RUNNER=fake` skončí v `pr_open` i ticket 4 (prompt injection). Správné odmítnutí a eskalace jsou zatím ověřené jen testy se skriptovanými výsledky.
 - **Merge s `GIT_HOSTING=fake`** jen zapíše stav. Žádný repozitář se nemění.
 - **Dashboard se sám neobnovuje.** Stav běhu je potřeba obnovit ručně, HTMX polling přijde v M7.
@@ -129,6 +138,7 @@
 ## Milník 3 – varianta A: `ApiAgentRunner` + `agent-sandbox` (2026-12-01)
 
 ### Hotovo
+
 - **`agent-sandbox`** (FastAPI, bez root práv, bez API klíče, bez přístupu k `holdout/`):
   - pro každý běh vlastní git kopie `target-shop` z Gitea
   - nástroje s allowlistem podle role
@@ -139,6 +149,7 @@
 - **Zapojení:** `AGENT_RUNNER=api` znamená Triage, Reproduktor a Programátor přes API, Recenzent a Validátor zatím fake.
 
 ### Ověření (vše v Dockeru)
+
 | Příkaz | Výsledek |
 | --- | --- |
 | `docker compose exec factory pytest` | 158 passed (žádné volání skutečného API) |
@@ -150,6 +161,7 @@
 | čistý klon bez `.env` | health OK za 35 s, sandbox naklonoval e-shop z Gitea, všechny kontroly zelené |
 
 ### Živé ověření s API klíčem (`claude-opus-5-5`, effort `medium`)
+
 | Běh | Ticket | Průběh | Doba | Cena |
 | --- | --- | --- | --- | --- |
 | #5 | 1 – Sleva z ceny s DPH | triage → reproducing → fixing → `pr_open`, každý krok na první pokus | 69 s | $0,18 za skutečné agenty |
@@ -157,6 +169,7 @@
 | #7 | 5 – Přepis objednávek do Djanga | Triage **eskalovala**: „migrace na jiný framework, … předávám člověku“ (složitost large) | 8 s | $0,004 |
 
 **Běh #5 v detailu:**
+
 - **Triage:** našla `discount_amount` v `shop/pricing.py` a napsala specifikaci s konkrétními čísly (sleva 100,00, celkem 1089,00).
 - **Reproduktor:** vytvořil `tests/test_discount_without_vat.py` se 4 testy. Sandbox potvrdil, že na původním kódu selhávají.
 - **Programátor:** udělal jednořádkovou opravu `return subtotal * percent / 100`. Celá sada testů je zelená a žádný test se nezměnil.
@@ -166,6 +179,7 @@
 **Akceptace milníku** („první zelený test bez člověka“) je splněná.
 
 ### Zbývá (další milníky)
+
 - **M4:**
   - `AgentSdkRunner` a služba `agent-runner` (Claude Agent SDK)
   - stejný ticket projde oběma variantami a porovnají se výsledek, čas a cena
@@ -179,6 +193,7 @@
   - automatický úklid pracovních kopií
 
 ### Známé problémy a poznámky
+
 - **Neplatný klíč se zkouší 3×.** Chyba 401 nebo 403 vede na eskalaci až po vyčerpání pokusů. Rychlejší by byla okamžitá eskalace, kandidát na úpravu v M6.
 - **Pracovní kopie se nemažou.** Zůstávají ve volume `sandbox-work` (endpoint `DELETE` existuje, automatický úklid zatím ne).
 - **Ostatní demo tickety:** běh #5 skončil v `pr_open` s falešným Recenzentem a Validátorem. Demo tickety 2 a 3 (smyčka review, holdout) se dají plně ověřit až v M5.
@@ -187,6 +202,7 @@
 ## Milník 4 – varianta B: `AgentSdkRunner` + `agent-runner` (2026-12-01)
 
 ### Hotovo
+
 - **`agent-runner`** (FastAPI `POST /run` nad `claude-agent-sdk` 0.2.189 s přibaleným Claude Code 2.1.332, bez Node.js, uživatel bez root práv):
   - agent pracuje ve sdílené pracovní kopii
   - vestavěné nástroje podle role
@@ -198,6 +214,7 @@
 - **Prompty** nezávislé na sadě nástrojů.
 
 ### Ověření (vše v Dockeru)
+
 | Příkaz | Výsledek |
 | --- | --- |
 | `docker compose exec factory pytest` / `mypy --strict .` / `ruff check .` / `ruff format --check .` | 171 passed, vše čisté (68 souborů) |
@@ -207,6 +224,7 @@
 | čistý klon bez `.env` | všech 9 běžících služeb, health OK za 138 s (včetně buildu image) |
 
 ### Živé srovnání A/B – demo ticket 1 (`claude-opus-5-5`, effort `medium`, stejné prompty)
+
 | | Varianta A – vlastní smyčka (běh #9) | Varianta B – Agent SDK (běh #8) |
 | --- | --- | --- |
 | Výsledek | `pr_open`, každý krok na 1. pokus | `pr_open`, každý krok na 1. pokus |
@@ -220,6 +238,7 @@
 | Programátor | 16 615 + 1 237 tok, $0,052, 15,1 s | 20 473 + 748 tok, $0,055, 8,3 s |
 
 **Závěry:**
+
 - **Výsledek je stejný.** Obě varianty našly stejnou chybu a opravily ji stejně.
 - **Cena:** varianta B je asi o 19 % dražší, protože harness SDK posílá víc kontextu (o 40 % víc tokenů).
 - **Rychlost:** B je o 12 % rychlejší díky cíleným úpravám přes `Edit`. Programátor v B vypsal o 40 % méně výstupních tokenů.
@@ -228,6 +247,7 @@
 **Celkem za živé ověření M4: $0,39.**
 
 ### Zbývá (další milníky)
+
 - **M5:**
   - skutečný Recenzent a Validátor s holdout scénáři
   - `GiteaHosting` (push větve z pracovní kopie, PR)
@@ -241,6 +261,7 @@
 - **M7:** dashboard s grafy porovnání A/B.
 
 ### Známé problémy a poznámky
+
 - **Odhadovaná cena:** cena varianty B je odhad SDK (`total_cost_usd`), u varianty A ji počítáme z ceníku. Obě vycházejí z `usage` API.
 - **Uložené relace:** `agent-runner` si ukládá relace Claude Code do `~/.claude` uvnitř kontejneru. Po restartu kontejneru zmizí a továrna je nepotřebuje.
 - **Sdílené volume:** sandbox i runner do něj zapisují jako UID 1000. Izolaci sítě a souborového systému řeší až M6.
@@ -248,6 +269,7 @@
 ## Milník 5 – Recenzent, Validátor s holdouty a Integrátor (2026-12-01)
 
 ### Hotovo
+
 - **Recenzent** jako skutečný agent ve variantách A i B (`prompts/reviewer.md`, jen čtení).
 - **Staging** (Gunicorn a řídicí `POST /deploy`). Sandbox exportuje původní i opravené sestavení.
 - **Skryté scénáře** `holdout/regrese.yaml` a `holdout/chyby.yaml`: 20 scénářů, skupina regrese a skupiny pro 9 chyb. Vidí je jen `factory`/`worker`.
@@ -259,6 +281,7 @@
   - falešní agenti nikdy nepublikují do Gitea
 
 ### Ověření (vše v Dockeru)
+
 | Část | pytest | mypy --strict | ruff check / format |
 | --- | --- | --- | --- |
 | `factory` | 204 passed | bez chyb (74 souborů) | čisté |
@@ -269,12 +292,14 @@
 | čistý klon bez `.env` | všech 10 běžících služeb, health OK za 52 s | | |
 
 **Bez modelu (zdarma) naostro:**
+
 - **Původní e-shop na stagingu:** všech 20 scénářů dopadlo přesně podle očekávání. Regrese 7/7 ✓, všech 13 scénářů chyb ✗, každý právě kvůli vložené chybě. Trvá to 19 s.
 - **Ruční oprava chyby 1** → Validátor **passed** („opravené skupiny: sleva“, 38 s).
 - **„Oprava“ chyby 3 přes `Decimal` serializovaný jako text** → **scenario_failed**, 3 regrese se srozumitelnou zpětnou vazbou.
 - **`GiteaHosting` proti skutečné Gitea:** větev, PR, merge do `main`, smazání větve. Poté repozitář obnoven skriptem.
 
 ### Živé ověření s modelem (varianta A, `claude-opus-5-5`, effort `medium`, GIT_HOSTING=gitea)
+
 | Běh | Ticket | Průběh | Holdout | PR | Doba | Cena |
 | --- | --- | --- | --- | --- | --- | --- |
 | #10 | 1 – sleva z DPH | všech 5 kroků na 1. pokus, Recenzent schválil | 9/20, opravená skupina `sleva`, 0 regresí | [PR #1](http://localhost:3000/factory/target-shop/pulls/1) | 117 s | $0,218 |
@@ -288,6 +313,7 @@
 **Merge PR #1 zatím neproběhl.** Lidská brána zůstává na uživateli: tlačítko „Schválit a mergnout“ v detailu běhu #10. Moje kliknutí přes prohlížeč zablokovala bezpečnostní kontrola, a to je správně.
 
 ### Zbývá (další milníky)
+
 - **M6:**
   - CI (Gitea Actions) a chráněná `main`
   - token pro Gitea omezený na `factory/*`
@@ -303,6 +329,7 @@
   - záznam dema
 
 ### Známé problémy a poznámky
+
 - **Délka validace:** jedna validace trvá 38–56 s, protože každý z 20 scénářů dostane čerstvé nasazení, a to pro obě sestavení.
 - **Úklid:** exportovaná sestavení (`/work/releases`) a pracovní kopie se nemažou, úklid přijde v M6.
 - **Konflikty PR:** otevřené PR #1 a #3 mění stejný soubor `shop/pricing.py`. Po merge jednoho může mít druhý v Gitea konflikt. Pro demo stačí mergnout jeden, případně obnovit repozitář skriptem.
@@ -311,6 +338,7 @@
 ## Milník 6 – Guardrails: sandbox, egress, allowlisty, kill switch (2026-12-01 až 2026-12-03)
 
 ### Hotovo
+
 - **Egress a sítě:** proxy `egress` s allowlistem (výchozí jen `api.anthropic.com:443`), interní síť `backend` bez přístupu ven (D72).
 - **Zpřísnění kontejnerů** agentů, stagingu, egress a CI: bez root práv, read-only rootfs, bez capabilities, limity (D74).
 - **`scripts/check-guardrails.sh`:** 63 kontrol přes `docker inspect` (Docker socket, zpřísnění, zapisovatelný `HOME`, API klíč, sítě).
@@ -325,6 +353,7 @@
 - **Oprava:** tmpfs pro `HOME` runneru vznikal s vlastníkem root, takže Claude Code odmítal `Write`. Živý běh #14 (varianta B) kvůli tomu skončil eskalací. Opraveno a guardrails to nově kontrolují.
 
 ### Ověření (vše v Dockeru, 2026-12-03)
+
 | Část | pytest | mypy --strict | ruff check / format |
 | --- | --- | --- | --- |
 | `factory` | 228 passed | bez chyb (79 souborů) | čisté |
@@ -337,12 +366,14 @@
 | čistý klon bez `.env` | všech 12 služeb, `gitea-init` OK, runner CI online, health OK za 27 s (s hotovými images) | | |
 
 **Naostro bez modelu:**
+
 - **Egress:** přímo ven nic, přes proxy jen API modelu, `pypi.org` 403.
 - **Gitea:** push robota do `main` 403, merge robotem 405, CI na PR za 12 s, merge během běžící CI odmítnut.
 - **Kill switch:** se skutečným Celery (purge, inspect/revoke).
 - **Úklid:** smazal 11 starých pracovních kopií a 10 sestavení.
 
 **Živě s modelem (`claude-opus-5-5`, po zpřísnění):**
+
 | Běh | Varianta | Ticket | Výsledek | CI na PR | Cena |
 | --- | --- | --- | --- | --- | --- |
 | #13 | A | sleva z DPH | PR #2, všech 5 kroků na 1. pokus, 161 s do konce validace | ✓ | $0,207 |
@@ -352,6 +383,7 @@
 Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
 
 ### Zbývá (M7)
+
 - dashboard s metrikami a grafy A/B
 - HTMX polling
 - replay pro demo (včetně smyček review a holdoutu, které naostro nenastaly)
@@ -359,6 +391,7 @@ Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
 - záznam dema
 
 ### Známé problémy a poznámky
+
 - **Proxy a TLS:** egress filtruje podle cíle CONNECT. Obsah TLS tunelu nevidí, a tak nezabrání ani exfiltraci dat na povolený host (API modelu).
 - **mypy v CI e-shopu** je jen informativní, protože legacy kód má chyby typů už v původním stavu.
 - **PR #2 a #3** v Gitea čekají na lidskou bránu, PR #1 bylo zkušební PR pro CI a je zavřené.
@@ -367,6 +400,7 @@ Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
 ## Milník 7 – metriky, srovnání A/B, replay, tutoriál a demo (2026-12-03)
 
 ### Hotovo
+
 - **Metriky** (`core/metrics.py`):
   - sedm metrik ze zadání pro A, B a celkem;
   - stránka `/metrics` s tabulkou, výběrem období a čtyřmi grafy Chart.js;
@@ -387,6 +421,7 @@ Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
   - tutoriál `docs/tutorial/` s 8 kapitolami.
 
 ### Ověření (vše v Dockeru)
+
 | Část | pytest | mypy --strict | ruff check / format |
 | --- | --- | --- | --- |
 | `factory` | 263 passed | bez chyb (92 souborů) | čisté |
@@ -398,6 +433,7 @@ Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
 | `check-guardrails.sh` | Guardrails v pořádku | | |
 
 **Naostro, bez modelu ($0):**
+
 - **HTMX:** detail běhu přešel z `triage` do `pr_open` bez obnovení stránky. Polling se pak sám zastavil.
 - **Replay běhy #18–#22 a `scripts/demo.sh` (běhy #23–#27, 371 s):** všech pět demo ticketů dopadlo přesně podle zadání.
   - ticket 1 → PR;
@@ -414,6 +450,7 @@ Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
 Za M7 jsem s modelem neutratil nic.
 
 ### Stav MVP
+
 Milníky 1–7 jsou hotové. Stav akceptačních kritérií:
 
 - **`docker compose up` z čistého klonu bez ručních kroků:** ✓. Ověřeno v M6 za 27 s, ale s hotovými images. Čistý Debian 13 nebyl k dispozici.
@@ -425,16 +462,19 @@ Milníky 1–7 jsou hotové. Stav akceptačních kritérií:
 - **README a český tutoriál:** ✓.
 
 ### Zbývá
+
 - Nahrání videa dema podle `docs/demo.md` (dělá uživatel).
 - Rozšíření GitHub (`GitHosting` pro GitHub), až po MVP.
 
 ### Známé problémy a poznámky
+
 - **Replay a staging:** souběžné replaye se řadí za jeden staging, celé demo proto trvá asi 6 minut. Jednotlivý ticket 1 trvá 108 s.
 - **Mezera holdoutu:** oprava, která nezlepší žádnou skupinu scénářů, projde (D95). Je to záměr kvůli chybě 7 bez scénáře.
 - **Otevřené PR v Gitea:** PR #2–#9 čekají. Před demem stačí `sh gitea/reset-target-repo.sh`.
 - **Tvůj `.env`** má pořád `GIT_HOSTING=fake`. Replay i živé ověření jsem pouštěl s dočasným `GIT_HOSTING=gitea` (D46) a pak kontejnery vrátil na `.env`.
 
 ### Dodatek 2026-12-03: živé ověření chyb 4–10 (varianta A)
+
 Sedm ticketů popsaných jako hlášení zákazníka (bez návodu na opravu), `GIT_HOSTING=gitea`, limit `RUN_MAX_COST_USD=0.40` na běh. Všech sedm došlo do PR bez eskalace, Recenzent nic nevrátil a holdout prošel napoprvé.
 
 | Chyba | Běh | PR | Čas | Cena | Holdout | CI |
