@@ -8,9 +8,10 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Stav práce: [`docs/progress.md`](docs/progress.md)
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
-- Tutoriál: [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
+- Tutoriál (9 kapitol, poslední „AI v praxi“): [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
+- Audit (prosinec 2026): [`docs/audit.md`](docs/audit.md)
 
-> **Stav:** hotové milníky 1–7 (MVP). Ticket projde celou továrnou až do skutečného pull requestu v Gitea se zelenou CI. Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude: varianta A (`AGENT_RUNNER=api`), nebo varianta B (`AGENT_RUNNER=sdk`). Validátor spouští skryté scénáře proti stagingu, Integrátor otevře PR a merge schvaluje člověk. Bez API klíče jde celé demo přehrát ze záznamu (`AGENT_RUNNER=replay`, $0). Výchozí `AGENT_RUNNER=fake` je skriptovaný a do Gitea nic neposílá. Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
+> **Stav:** hotové milníky 1–7 (MVP) a audit. Naostro továrna opravila všech 10 vložených chyb (každou za $0,12–0,24). Ticket projde celou továrnou až do skutečného pull requestu v Gitea se zelenou CI. Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude: varianta A (`AGENT_RUNNER=api`), nebo varianta B (`AGENT_RUNNER=sdk`). Validátor spouští skryté scénáře proti stagingu, Integrátor otevře PR a merge schvaluje člověk. Bez API klíče jde celé demo přehrát ze záznamu (`AGENT_RUNNER=replay`, $0). Výchozí `AGENT_RUNNER=fake` je skriptovaný a do Gitea nic neposílá. Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
 
 ![Dashboard](docs/img/dashboard.png)
 
@@ -28,7 +29,7 @@ Při prvním startu se automaticky provede:
 - migrace databáze,
 - založení 5 demo ticketů ze zadání (ve stavu `new`),
 - založení správce `factory` a robota `factory-bot` v Gitea,
-- vytvoření repozitáře `target-shop`, nahrání kódu e-shopu a ochrana větve `main`,
+- vytvoření repozitáře `target-shop`, nahrání kódu e-shopu a ochrana branche `main`,
 - registrace CI runneru (Gitea Actions).
 
 | Adresa | Co tam je |
@@ -58,7 +59,7 @@ Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor 
 - **Audit:** každé volání agenta se uloží (prompt, nástroje, výstup, tokeny, cena, doba) a je vidět v detailu běhu.
 - **Recenzent** posoudí diff proti specifikaci a může práci vrátit Programátorovi (max. 3 kola).
 - **Validátor** (kód, ne model) nasadí původní i opravený e-shop na `staging` a spustí skryté scénáře z `holdout/`, které agenti nikdy nevidí. Projde jen bez regresí a s úplně opravenou skupinou.
-- **Integrátor** publikuje změnu jako větev `factory/run-{id}` a otevře PR v Gitea s popisem (specifikace, testy, holdouty, spotřeba, odkaz na běh). Tlačítko **Schválit a mergnout** v detailu běhu PR mergne.
+- **Integrátor** publikuje změnu jako branch `factory/run-{id}` a otevře PR v Gitea s popisem (specifikace, testy, holdouty, spotřeba, odkaz na běh). Tlačítko **Schválit a mergnout** v detailu běhu PR mergne.
 - Po demu vrátí `sh gitea/reset-target-repo.sh` repozitář e-shopu v Gitea do výchozího stavu se všemi chybami.
 
 ## Demo bez API klíče (replay)
@@ -139,8 +140,10 @@ Demo ticket 1 tak projde za ~70 s a ~$0,18.
 - **Gitea:** Integrátor pracuje jako robot `factory-bot` bez admin práv. `main` je chráněná: push do ní nejde a mergovat smí jen správce `factory`, a to až se zelenou CI (Gitea Actions, workflow `target-shop/.gitea/workflows/ci.yml`).
 - **Kill switch:** tlačítko **Zastavit továrnu** (nebo `POST /api/kill-switch`) vyprázdní frontu, ukončí běžící kroky a rozpracované běhy eskaluje.
 - **Chyby API:** neplatný klíč nebo chybějící oprávnění (401/403) eskaluje běh hned, bez dalších pokusů.
+- **Lokální dashboard:** porty `8080`, `3000` a `8081` poslouchají jen na `127.0.0.1`. API odmítne zápisový požadavek z jiné webové stránky (`Origin`, `Sec-Fetch-Site`), takže cizí stránka v prohlížeči neobejde lidskou bránu. Dashboard nemá přihlášení, je určený jen pro lokální lab.
+- **Lint jako v CI:** před PR orchestrátor spustí v sandboxu stejný `ruff check shop tests` jako CI.
 
-Kontrola běžící továrny (63 kontrol přes `docker inspect`):
+Kontrola běžící továrny (66 kontrol přes `docker inspect`):
 
 ```bash
 sh scripts/check-guardrails.sh
@@ -179,15 +182,25 @@ docker compose exec egress pytest              # egress proxy (+ mypy --strict, 
 sh scripts/check-guardrails.sh                 # guardrails běžící továrny
 ```
 
+Dokumentace, shell skripty a Dockerfile (jednorázové kontejnery, nic se neinstaluje):
+
+```bash
+docker run --rm -v "$PWD:/w:ro" -w /w davidanson/markdownlint-cli2 "**/*.md"
+docker run --rm -v "$PWD:/m:ro" -w /m koalaman/shellcheck:stable $(git ls-files '*.sh')
+for f in $(git ls-files '*Dockerfile'); do docker run --rm -i hadolint/hadolint < "$f"; done
+```
+
+Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
+
 ## Služby
 
 | Služba | Kontejner | Účel |
 | --- | --- | --- |
-| `factory` | `factory-t474` | Django 5.2 + Django Ninja: orchestrátor, dashboard, REST API |
+| `factory` | `factory-t474` | Django 5.2 LTS + Django Ninja: orchestrátor, dashboard, REST API (port 8080 na `127.0.0.1`) |
 | `worker` | `worker-t474` | Celery 5 worker – kroky běhů |
 | `db` | `db-t474` | PostgreSQL 16 |
-| `redis` | `redis-t474` | Redis 7, broker Celery a zámky běhů |
-| `gitea` | `gitea-t474` | Git server s pull requesty |
+| `redis` | `redis-t474` | Redis 7.4, broker Celery a zámky běhů |
+| `gitea` | `gitea-t474` | Gitea 1.27, Git server s pull requesty (port 3000 na `127.0.0.1`) |
 | `gitea-init` | `gitea-init-t474` | jednorázová inicializace účtů, repozitáře, ochrany `main` a CI runneru |
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
 | `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |
@@ -195,7 +208,7 @@ sh scripts/check-guardrails.sh                 # guardrails běžící továrny
 | `staging` | `staging-t474` | build e-shopu pod Gunicornem pro skryté scénáře Validátoru |
 | `egress` | `egress-t474` | CONNECT proxy s allowlistem, jediná cesta ven |
 | `ci` | `ci-t474` | Gitea Actions runner (host režim, bez Docker socketu) |
-| `adminer` | `adminer-t474` | správa databáze |
+| `adminer` | `adminer-t474` | správa databáze (port 8081 na `127.0.0.1`) |
 
 ## Struktura
 

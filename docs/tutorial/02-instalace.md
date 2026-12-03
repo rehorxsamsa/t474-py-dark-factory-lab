@@ -15,7 +15,7 @@ První start stáhne a sestaví images. Pak se samo stane:
 
 - migrace databáze a založení pěti demo ticketů ze zadání,
 - založení správce `factory` a robota `factory-bot` v Gitea,
-- repozitář `factory/target-shop` s kódem e-shopu a chráněnou větví `main`,
+- repozitář `factory/target-shop` s kódem e-shopu a chráněnou branchí `main`,
 - registrace CI runneru (Gitea Actions).
 
 Hotovo je, když `http://localhost:8080/api/health` vrátí `"ok": true`.

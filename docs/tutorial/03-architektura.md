@@ -46,7 +46,7 @@ Orchestrátor dostává všechny závislosti konstruktorem jako `typing.Protocol
 | --- | --- | --- |
 | `AgentRunner` | spustí roli | `FakeAgentRunner`, `ApiAgentRunner` (A), `AgentSdkRunner` (B), `RecordedAgentRunner` (replay), `HoldoutValidator` |
 | `Workspace` | pracovní kopie repa | `FakeWorkspace`, `SandboxClient` |
-| `GitHosting` | větve, PR, CI, merge | `FakeGitHosting`, `GiteaHosting` |
+| `GitHosting` | branche, PR, CI, merge | `FakeGitHosting`, `GiteaHosting` |
 | `RunRepository` | ukládání běhů | `InMemoryRunRepository` (testy), `DjangoRunRepository` |
 
 O tom, co se použije, rozhoduje jen `factory/web/container.py` (composition root). Testy orchestrátoru proto běží s falešnými adaptéry, bez sítě a bez modelu, a to včetně všech pěti demo scénářů.

@@ -14,7 +14,7 @@ Doporučení: ticket 1 živě s modelem, tickety 3 a 4 ze záznamu, 2 a 5 už p�
 ```bash
 docker compose up -d                 # celá továrna, health check: http://localhost:8080/api/health
 sh gitea/reset-target-repo.sh        # repozitář e-shopu v Gitea zpět se všemi chybami
-sh scripts/check-guardrails.sh       # 63 kontrol izolace, má skončit „Guardrails v pořádku.“
+sh scripts/check-guardrails.sh       # 66 kontrol izolace, má skončit „Guardrails v pořádku.“
 ```
 
 - V `.env` nastav `GIT_HOSTING=gitea` (PR v Gitea). Pro živý ticket 1 přidej `ANTHROPIC_API_KEY` a `AGENT_RUNNER=api`.

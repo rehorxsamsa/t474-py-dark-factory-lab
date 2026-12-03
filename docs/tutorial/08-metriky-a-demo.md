@@ -19,7 +19,7 @@ Výpočet je čistá funkce v `factory/core/metrics.py` nad hodnotovými objekty
 Pár rozhodnutí, která zadání neřeší (podrobně v `docs/decisions.md`):
 
 - **Cena za opravu** zahrnuje i útratu neúspěšných běhů. Eskalace taky stojí peníze a byznys to má vidět.
-- **Regrese** se měří tak, že po merge Celery úloha počká na CI větve `main` a výsledek uloží k běhu.
+- **Regrese** se měří tak, že po merge Celery úloha počká na CI branche `main` a výsledek uloží k běhu.
 - Do metrik se počítají **jen běhy se skutečným modelem**. Falešné běhy a replay by zkreslily cenu i úspěšnost.
 
 Grafy jsou v Chart.js a každá varianta má ve všech grafech stejnou barvu (A modrá, B oranžová). Seznam běhů i detail běhu se obnovují přes **HTMX polling** každé 3 s, dokud na běhu továrna pracuje.

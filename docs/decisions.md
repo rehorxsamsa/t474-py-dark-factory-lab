@@ -132,3 +132,13 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D94 | Nahrání dema | Video nahrává uživatel podle `docs/demo.md`. Repozitář obsahuje `scripts/demo.sh` (replay pěti ticketů) a screenshoty v `docs/img/` | Nahrávání obrazovky Claude Code neumí. Schváleno uživatelem |
 | D95 | Oprava bez zlepšení | Validátor nechává projít opravu, která nezlepší žádnou skupinu scénářů (a nic nerozbije) | Chyba 7 nemá scénář (D60) a její správná oprava nesmí neprojít. Proti „opravě, která nic neopraví“ stojí červený test a Recenzent |
 | D96 | Lint před PR | Sandbox spouští `ruff check shop tests` stejně jako CI. Orchestrátor ho volá po ověření červeného testu (neúspěch = nový pokus Reproduktora) i po patchi (patch se vrátí Programátorovi) | Živě: PR #14 prošel testy i holdoutem, ale CI ho zamítla kvůli stylu testu. Kontrola před PR je levnější než červená CI u člověka |
+
+## 2026-12-03 – audit
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D97 | Cross-site požadavky na API bez přihlášení | Middleware `ApiOriginMiddleware` odmítne zápisový požadavek na `/api/` s cizím `Origin` nebo `Sec-Fetch-Site: cross-site`. Vlastní origin a `CSRF_TRUSTED_ORIGINS` projdou | Nejjednodušší ochrana bez přihlášení. Prohlížeč hlavičky posílá vždy, curl a skripty je neposílají, takže zůstanou funkční |
+| D98 | Vystavené porty | `factory`, `gitea` a `adminer` poslouchají jen na `127.0.0.1` (port zůstává 8080/3000/8081). `check-guardrails.sh` to kontroluje | Lab bez přihlášení nemá být vidět z místní sítě. Pravidlo workspace o portech zůstává zachované |
+| D99 | Knihovny z CDN | Pevné verze s atributem `integrity` (SHA-384) a `crossorigin` | Kompromitovaná CDN nesmí spustit cizí kód v dashboardu, který umí mergovat |
+| D100 | Gitea | Pin na `gitea/gitea:1.27`. Přechod na řadu 28.x je doporučení auditu | Tag `1` už nové verze nedostává a přechod na 28.x potřebuje přezkoušet inicializaci a Actions |
+| D101 | markdownlint | `.markdownlint-cli2.jsonc`: bez limitu délky řádku, `MD024` jen pro sourozence. `docs/zadani.md` a `prompts/` se nekontrolují | Česká próza se nezalamuje. Zadání je od uživatele a prompty nejsou dokumentace |

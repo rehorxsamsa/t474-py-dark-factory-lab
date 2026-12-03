@@ -4,9 +4,10 @@ Pokyny pro Claude Code v projektu **t474 – Dark Factory Lab (Python)**: agentn
 
 - **Kompletní zadání:** [`docs/zadani.md`](docs/zadani.md) — při nejasnosti vždy rozhoduje ono.
 - **Architektura:** [`docs/architektura-5-urovni-autonomie-Dan-Shapir.png`](docs/architektura-5-urovni-autonomie-Dan-Shapir.png) — Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent (max. 3 vrácení) → Validátor (holdout na stagingu, při selhání zpět Programátorovi) → Integrátor (PR v Gitea) → Lidská brána → merge do `main`. Překročený limit pokusů, tokenů nebo času kdykoli končí eskalací na člověka, nikdy PR.
-- **Stav práce:** [`docs/progress.md`](docs/progress.md), **rozhodnutí mimo zadání:** [`docs/decisions.md`](docs/decisions.md).
+- **Stav práce:** [`docs/progress.md`](docs/progress.md), **rozhodnutí mimo zadání:** [`docs/decisions.md`](docs/decisions.md), **audit:** [`docs/audit.md`](docs/audit.md).
+- **Stav:** MVP (M1–M7) hotové a auditované. Další práce: rozšíření GitHub (`GitHubHosting`), v2 ze zadání, doporučení z auditu.
 
-Globální pravidla workspace (`../CLAUDE.md`) platí vždy: komunikace česky, nikdy `git push`, větev `main`, kontejnery `<služba>-t474`, web na portu `8080`, Adminer `8081`, vše spouštět v Dockeru.
+Globální pravidla workspace (`../CLAUDE.md`) platí vždy: komunikace česky, nikdy `git push`, branch `main`, kontejnery `<služba>-t474`, web na portu `8080`, Adminer `8081`, vše spouštět v Dockeru.
 
 ## Postup práce
 
@@ -61,6 +62,13 @@ Guardrails běžící továrny (Docker socket, rootfs jen pro čtení, capabilit
 sh scripts/check-guardrails.sh
 ```
 
+Dokumentace, shell skripty a Dockerfile se kontrolují v jednorázových kontejnerech (konfigurace `.markdownlint-cli2.jsonc`):
+
+```bash
+docker run --rm -v "$PWD:/w:ro" -w /w davidanson/markdownlint-cli2 "**/*.md"
+docker run --rm -v "$PWD:/m:ro" -w /m koalaman/shellcheck:stable $(git ls-files '*.sh')
+```
+
 Služby `agent-sandbox`, `agent-runner`, `staging`, `egress` a `ci` mají kód připojený **jen pro čtení** a bez automatického reloadu – po změně jejich kódu je restartuj (`docker compose restart agent-sandbox`). Formátovat se musí v jednorázovém kontejneru s připojením pro zápis:
 
 ```bash
@@ -87,7 +95,7 @@ t474-py-dark-factory-lab/
 ├── docker-compose.yml
 ├── .env.example
 ├── CLAUDE.md
-├── docs/           zadani.md, progress.md, decisions.md, tutorial/, architektura (PNG)
+├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, tutorial/ (9 kapitol), img/, architektura (PNG)
 ├── factory/        Django projekt: orchestrátor, dashboard, API (služby factory + worker)
 │   ├── core/       doména bez frameworku (stavový automat, limity, protokoly)
 │   ├── web/        Django app: modely, views, šablony, Ninja API
@@ -104,18 +112,25 @@ t474-py-dark-factory-lab/
 
 | Služba | Kontejner | Port hostitele |
 | --- | --- | --- |
-| `factory` | `factory-t474` | 8080 |
+| `factory` | `factory-t474` | 127.0.0.1:8080 |
 | `worker` | `worker-t474` | — |
 | `db` | `db-t474` | — |
 | `redis` | `redis-t474` | — |
-| `gitea` | `gitea-t474` | 3000 |
+| `gitea` | `gitea-t474` | 127.0.0.1:3000 |
 | `gitea-init` | `gitea-init-t474` | — (jednorázová inicializace) |
 | `agent-sandbox` | `agent-sandbox-t474` | — (jen interní síť, bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | — (jen interní síť; Claude Agent SDK, má API klíč, nemá shell) |
-| `staging` | `staging-t474` | — (jen interní síť; e-shop na 8000, řízení nasazení na 9000) |
+| `staging` | `staging-t474` | — (jen interní síť; e-shop na 8000, řízení deploye na 9000) |
 | `egress` | `egress-t474` | — (CONNECT proxy na 3128; jediná cesta ven, allowlist `api.anthropic.com:443`) |
 | `ci` | `ci-t474` | — (Gitea Actions runner v host režimu, bez Docker socketu, jen interní síť) |
-| `adminer` | `adminer-t474` | 8081 |
+| `adminer` | `adminer-t474` | 127.0.0.1:8081 |
 | `target-shop` | `target-shop-t474` | — (jen testy a zdroj) |
 
 Gitea: robot `factory-bot` (Integrátor, bez admin práv), chráněná `main` (merge jen správce `factory` se zelenou CI), CI workflow v `target-shop/.gitea/workflows/ci.yml`.
+
+## Bezpečnost a peníze
+
+- Porty hostitele jen na `127.0.0.1` (hlídá `check-guardrails.sh`). Zápisové `/api/` požadavky z cizího `Origin` odmítá `web/middleware.py` – nové API endpointy nesmí tuto ochranu obcházet.
+- Živé běhy s modelem (`AGENT_RUNNER=api|sdk`) stojí peníze: spouštěj je jen na výslovný pokyn uživatele s limitem (`RUN_MAX_COST_USD`). Pro demo a ladění orchestrátoru použij `replay` nebo `fake`.
+- `GIT_HOSTING=gitea` na zkoušku jen dočasným přepsáním prostředí (`GIT_HOSTING=gitea docker compose up -d factory worker`), uživatelův `.env` neměň.
+- Každá brána před PR (červený test, ochrana testů, zelená sada, lint jako v CI, holdout) je v kódu orchestrátoru, ne jen v promptu.

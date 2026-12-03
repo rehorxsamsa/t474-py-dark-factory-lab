@@ -494,3 +494,26 @@ Celkem **$1,43** (limit $3). Časy jsou delší, protože sedm běhů sdílí je
 Ověření po opravě: `factory` 265 passed, `agent-sandbox` 38 passed, mypy --strict a ruff čisté v obou.
 
 **Otevřené PR čekající na lidskou bránu:** #2–#13, #15–#17. PR #14 má červenou CI a merge ho nepustí; nahrazuje ho #17 a #14 je možné zavřít. PR navzájem mění stejné soubory (`shop/orders.py`, `shop/cart.py`), takže po merge jednoho mohou ostatní potřebovat nový běh.
+
+## Audit (2026-12-03)
+
+Výsledky a doporučení jsou v [`audit.md`](audit.md), rozhodnutí D97–D101.
+
+### Hotovo
+
+- **Bezpečnost:** API odmítá cross-site zápisové požadavky (dřív šlo obejít lidskou bránu z cizí stránky). Porty jsou jen na `127.0.0.1` a guardrails to hlídají (66 kontrol).
+- **Závislosti:** patch verze v `uv.lock` a uv 0.13.12. CDN knihovny jsou v nových verzích s SRI. Gitea je připnutá na 1.27. pip-audit je bez nálezů.
+- **Prompty:** Reproduktor a Programátor znají lint z CI.
+- **Dokumentace:**
+  - tutoriál kapitola 9 „AI v praxi“;
+  - sekce o lokálním dashboardu v kapitole 7;
+  - README a CLAUDE.md aktualizované;
+  - markdownlint, ShellCheck a hadolint zapojené do ověření.
+
+### Ověření
+
+`factory` 270 passed. `agent-sandbox` 38, `agent-runner` 36, `staging` 3, `egress` 7 a `target-shop` 17 passed. `mypy --strict` a `ruff` jsou čisté ve všech částech. Guardrails jsou v pořádku. Markdownlint a ShellCheck mají 0 nálezů. Playwright ověřil dashboard a metriky bez chyb v konzoli.
+
+### Zbývá
+
+Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený provoz, paralelní staging, levnější model pro čtecí role), rozšíření GitHub, video dema.

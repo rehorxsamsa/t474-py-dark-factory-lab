@@ -14,6 +14,7 @@
 6. [Skryté scénáře a Validátor](06-holdout.md)
 7. [Guardrails: komu tu věřit](07-guardrails.md)
 8. [Metriky, replay a průchod demem](08-metriky-a-demo.md)
+9. [AI v praxi: dovednosti, nástroje, zkušenosti a triky](09-ai-v-praxi.md)
 
 ## Co budeš potřebovat
 
@@ -31,4 +32,5 @@
 | skryté scénáře | `holdout/*.yaml`, `factory/core/holdout.py`, `factory/runners/validator.py` |
 | guardrails | `docker-compose.yml`, `egress/`, `scripts/check-guardrails.sh`, `gitea/gitea-init.sh` |
 | metriky a replay | `factory/core/metrics.py`, `factory/runners/replay.py`, `factory/recordings/` |
+| zkušenosti, triky a audit | [`09-ai-v-praxi.md`](09-ai-v-praxi.md), [`../audit.md`](../audit.md) |
 | rozhodnutí mimo zadání | [`../decisions.md`](../decisions.md) |
