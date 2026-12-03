@@ -1,5 +1,6 @@
 """URL routing."""
 
+from django.contrib.auth import views as auth_views
 from django.urls import URLPattern, URLResolver, path
 
 from web import views
@@ -15,5 +16,13 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("metrics", metrics_page, name="metrics"),
     path("kill-switch", views.kill_switch, name="kill_switch"),
     path("kill-switch/release", views.release_kill_switch, name="release_kill_switch"),
+    path(
+        "login",
+        auth_views.LoginView.as_view(
+            template_name="web/login.html", redirect_authenticated_user=True
+        ),
+        name="login",
+    ),
+    path("logout", auth_views.LogoutView.as_view(), name="logout"),
     path("api/", api.urls),
 ]

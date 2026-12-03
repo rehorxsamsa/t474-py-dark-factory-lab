@@ -1,0 +1,26 @@
+{% extends "web/base.html" %}
+{% block title %}Přihlášení – Dark Factory Lab{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <h1 class="h3 mb-3">Přihlášení</h1>
+        {% if form.errors %}
+        <div class="alert alert-danger">Neplatné jméno nebo heslo.</div>
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label" for="id_username">Uživatel</label>
+                <input class="form-control" type="text" name="username" id="id_username" autofocus required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="id_password">Heslo</label>
+                <input class="form-control" type="password" name="password" id="id_password" required>
+            </div>
+            <input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="btn btn-primary">Přihlásit</button>
+        </form>
+        <p class="text-body-secondary small mt-3">Účet založíš příkazem <code>docker compose exec factory python manage.py createsuperuser</code>.</p>
+    </div>
+</div>
+{% endblock %}

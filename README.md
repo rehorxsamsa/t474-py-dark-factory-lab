@@ -163,6 +163,23 @@ Kontrola běžící továrny (66 kontrol přes `docker inspect`):
 sh scripts/check-guardrails.sh
 ```
 
+## Přihlášení (sdílený provoz)
+
+Výchozí lab běží bez přihlášení, jen na `127.0.0.1`. Pro sdílený provoz nastav v `.env`:
+
+```bash
+FACTORY_AUTH=1
+FACTORY_API_TOKEN=$(openssl rand -hex 32)   # hodnotu vlož do .env
+```
+
+Pak `docker compose up -d factory` a založ účet:
+
+```bash
+docker compose exec factory python manage.py createsuperuser
+```
+
+Dashboard přesměruje na `/login`. API přijme přihlášenou session, nebo hlavičku `Authorization: Bearer <FACTORY_API_TOKEN>`. Bez přihlášení zůstávají jen `/login`, `/api/health` a statické soubory. Mimo vlastní počítač patří před továrnu ještě HTTPS (reverzní proxy).
+
 ## Ticket přes API
 
 ```bash
@@ -179,7 +196,7 @@ curl -s -X POST http://localhost:8080/api/runs/1/merge   # lidská brána (jen v
 curl -s -X POST "http://localhost:8080/api/tickets/1/runs?runner=replay"  # nový běh ticketu (api, sdk, replay)
 ```
 
-Ticket vznikne ve stavu `new` a hned se spustí jeho běh, takže odpověď už obsahuje stav `triage` a `latest_run_id`. Chybějící nebo prázdné povinné pole vrátí `422`.
+Ticket vznikne ve stavu `new` a hned se spustí jeho běh, takže odpověď už obsahuje stav `triage` a `latest_run_id`. Chybějící nebo prázdné povinné pole vrátí `422`. S `FACTORY_AUTH=1` přidej ke každému volání `-H "Authorization: Bearer $FACTORY_API_TOKEN"`.
 
 ## Ověření (vše v Dockeru)
 
