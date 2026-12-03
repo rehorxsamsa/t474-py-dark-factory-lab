@@ -306,6 +306,7 @@ def intro_html() -> str:
     return (
         '<section class="chapter intro" id="intro"><p class="eyebrow">Dark Factory Lab · Python</p>'
         "<h1>Tutoriál: továrna, která opravuje chyby sama</h1>"
+        '<p class="tagline">tt.ke2.cz | t474-py-dark-factory-lab</p>'
         f"{body}"
         f'<figure class="hero"><img src="{data_uri(HOME_SCREENSHOT)}" '
         'alt="Domovská stránka dashboardu: seznam běhů s variantou, stavem, tokeny a cenou">'
