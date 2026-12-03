@@ -130,7 +130,7 @@ def metrics_page(request: HttpRequest) -> HttpResponse:
             {
                 "variant": VARIANT_LABELS.get(u.variant, u.variant),
                 "role": ROLE_LABELS.get(u.role, u.role),
-                "model": u.model or "neuvedeno (před M7)",
+                "model": u.model or "neuvedeno (starší běh)",
                 "calls": u.calls,
                 "success": f"{100 * u.succeeded // u.calls} %" if u.calls else "–",
                 "tokens": f"{u.tokens:,}".replace(",", " "),
