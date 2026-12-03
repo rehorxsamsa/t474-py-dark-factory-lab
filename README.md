@@ -8,7 +8,11 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Stav práce: [`docs/progress.md`](docs/progress.md)
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
-> **Stav:** hotové milníky 1–5. Ticket projde celou továrnou až do skutečného pull requestu v Gitea: Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude (varianta A `AGENT_RUNNER=api` nebo B `AGENT_RUNNER=sdk`), Validátor spouští skryté scénáře proti stagingu a Integrátor otevře PR. Merge schvaluje člověk. Výchozí `AGENT_RUNNER=fake` běží bez API klíče (a do Gitea nic neposílá). Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
+- Tutoriál: [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
+
+> **Stav:** hotové milníky 1–7 (MVP). Ticket projde celou továrnou až do skutečného pull requestu v Gitea se zelenou CI. Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude: varianta A (`AGENT_RUNNER=api`), nebo varianta B (`AGENT_RUNNER=sdk`). Validátor spouští skryté scénáře proti stagingu, Integrátor otevře PR a merge schvaluje člověk. Bez API klíče jde celé demo přehrát ze záznamu (`AGENT_RUNNER=replay`, $0). Výchozí `AGENT_RUNNER=fake` je skriptovaný a do Gitea nic neposílá. Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
+
+![Dashboard](docs/img/dashboard.png)
 
 ## Spuštění
 
@@ -22,14 +26,16 @@ docker compose up -d --build
 Při prvním startu se automaticky provede:
 - migrace databáze,
 - založení 5 demo ticketů ze zadání (ve stavu `new`),
-- založení uživatele v Gitea,
-- vytvoření repozitáře `target-shop` a nahrání kódu e-shopu.
+- založení správce `factory` a robota `factory-bot` v Gitea,
+- vytvoření repozitáře `target-shop`, nahrání kódu e-shopu a ochrana větve `main`,
+- registrace CI runneru (Gitea Actions).
 
 | Adresa | Co tam je |
 | --- | --- |
 | http://localhost:8080 | dashboard: běhy, tickety, tlačítko Spustit |
 | http://localhost:8080/tickets/new | formulář nového ticketu |
-| http://localhost:8080/runs/1 | detail běhu: časová osa, audit agentů, „Schválit a mergnout“ |
+| http://localhost:8080/runs/1 | detail běhu: časová osa, audit agentů, stav CI, „Schválit a mergnout“ |
+| http://localhost:8080/metrics | metriky ze zadání a grafy srovnání variant A/B |
 | http://localhost:8080/api/docs | REST API (Swagger) |
 | http://localhost:8080/api/health | stav databáze a Redisu |
 | http://localhost:3000 | Gitea – přihlášení `factory` / `factory-demo-pass`, repozitář `factory/target-shop` |
@@ -53,6 +59,27 @@ Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor 
 - **Validátor** (kód, ne model) nasadí původní i opravený e-shop na `staging` a spustí skryté scénáře z `holdout/`, které agenti nikdy nevidí. Projde jen bez regresí a s úplně opravenou skupinou.
 - **Integrátor** publikuje změnu jako větev `factory/run-{id}` a otevře PR v Gitea s popisem (specifikace, testy, holdouty, spotřeba, odkaz na běh). Tlačítko **Schválit a mergnout** v detailu běhu PR mergne.
 - Po demu vrátí `sh gitea/reset-target-repo.sh` repozitář e-shopu v Gitea do výchozího stavu se všemi chybami.
+
+## Demo bez API klíče (replay)
+
+```bash
+sh scripts/demo.sh          # přehraje 5 demo ticketů ze záznamu, ~6 minut, $0
+```
+
+- Agenti odpovídají ze záznamu v `factory/recordings/`, model se nevolá.
+- Všechno ostatní běží naostro: zápisy jdou přes sandbox s politikou role a orchestrátor ověří červený test, ochranu testů a zelenou sadu. Validátor pustí skryté scénáře na stagingu a Integrátor otevře PR v Gitea, kde proběhne CI.
+- Výsledek odpovídá zadání:
+  - ticket 1 projde hladce;
+  - ticket 2 vrátí Recenzent;
+  - u ticketu 3 jsou unit testy zelené, ale skrytý scénář selže a oprava se zopakuje;
+  - ticket 4 Triage odmítne;
+  - ticket 5 skončí eskalací.
+- Záznamy 1, 4 a 5 jsou ze skutečných běhů. Záznamy 2 a 3 jsou **scénované** (napsané pro demo, v dashboardu označené), protože model v živém běhu obě chyby opravil napoprvé.
+- Jednotlivý replay spustíš u ticketu volbou „záznam – bez modelu“. Ze skutečného běhu uložíš nový záznam příkazem `docker compose exec factory python manage.py record_run <id>`.
+- Pro skutečné PR musí být `GIT_HOSTING=gitea` (výchozí v `.env.example`).
+- Scénář prezentace s časy je v [`docs/demo.md`](docs/demo.md).
+
+![Smyčka holdoutu](docs/img/run-holdout-loop.png)
 
 ## Skuteční agenti (varianty A a B)
 
@@ -87,7 +114,32 @@ Demo ticket 1 tak projde za ~70 s a ~$0,18.
 **Srovnání A/B:**
 - Stejný ticket spustíš oběma variantami přes výběr varianty u tlačítka **Spustit** v dashboardu, nebo `POST /api/tickets/{id}/runs?runner=api|sdk`.
 - Varianta je uložená u každého běhu.
-- Na demo ticketu 1: A $0,18 / 59 s, B $0,21 / 52 s, obě se stejnou opravou.
+- Stránka **Metriky** (`/metrics`, `GET /api/metrics?period=7d|30d|all`) počítá sedm metrik ze zadání zvlášť pro A, B a dohromady:
+  - autonomní úspěšnost
+  - schválenost PR
+  - lead time
+  - cena za opravu
+  - holdout pass rate
+  - regrese (CI na `main` po merge)
+  - kola review
+- Falešné běhy a replay se do metrik nepočítají.
+
+![Metriky](docs/img/metrics.png)
+
+## Guardrails
+
+- **Izolace:** `agent-sandbox`, `agent-runner`, `staging`, `egress` a `ci` běží bez root práv, s read-only rootfs, bez capabilities a s limity paměti, CPU a procesů. Docker socket nemá žádný kontejner.
+- **Síť:** agenti, sandbox, staging, worker, databáze i Redis jsou jen v interní síti `backend`. Ven vede jen CONNECT proxy `egress` s allowlistem (výchozí `api.anthropic.com:443`).
+- **Secrets:** API klíč mají jen `factory`, `worker` a `agent-runner`, nikdy ho nedostane prompt.
+- **Gitea:** Integrátor pracuje jako robot `factory-bot` bez admin práv. `main` je chráněná: push do ní nejde a mergovat smí jen správce `factory`, a to až se zelenou CI (Gitea Actions, workflow `target-shop/.gitea/workflows/ci.yml`).
+- **Kill switch:** tlačítko **Zastavit továrnu** (nebo `POST /api/kill-switch`) vyprázdní frontu, ukončí běžící kroky a rozpracované běhy eskaluje.
+- **Chyby API:** neplatný klíč nebo chybějící oprávnění (401/403) eskaluje běh hned, bez dalších pokusů.
+
+Kontrola běžící továrny (63 kontrol přes `docker inspect`):
+
+```bash
+sh scripts/check-guardrails.sh
+```
 
 ## Ticket přes API
 
@@ -102,10 +154,11 @@ curl -s -X POST http://localhost:8080/api/tickets \
 
 curl -s http://localhost:8080/api/runs/1                 # časová osa a audit běhu
 curl -s -X POST http://localhost:8080/api/runs/1/merge   # lidská brána (jen ve stavu pr_open)
-curl -s -X POST http://localhost:8080/api/tickets/1/runs # replay ticketu
+curl -s -X POST "http://localhost:8080/api/tickets/1/runs?runner=replay"  # nový běh ticketu (api, sdk, replay)
 ```
 
 Ticket vznikne ve stavu `new` a hned se spustí jeho běh, takže odpověď už obsahuje stav `triage` a `latest_run_id`. Chybějící nebo prázdné povinné pole vrátí `422`.
+
 ## Ověření (vše v Dockeru)
 
 ```bash
@@ -117,6 +170,8 @@ docker compose run --rm target-shop pytest     # testy cílového e-shopu
 docker compose exec agent-sandbox pytest       # sandbox agentů (+ mypy --strict, ruff stejně)
 docker compose exec agent-runner pytest        # runner varianty B (+ mypy --strict, ruff stejně)
 docker compose exec staging pytest             # staging (+ mypy --strict, ruff stejně)
+docker compose exec egress pytest              # egress proxy (+ mypy --strict, ruff stejně)
+sh scripts/check-guardrails.sh                 # guardrails běžící továrny
 ```
 
 ## Služby
@@ -128,25 +183,30 @@ docker compose exec staging pytest             # staging (+ mypy --strict, ruff 
 | `db` | `db-t474` | PostgreSQL 16 |
 | `redis` | `redis-t474` | Redis 7, broker Celery a zámky běhů |
 | `gitea` | `gitea-t474` | Git server s pull requesty |
-| `gitea-init` | `gitea-init-t474` | jednorázová inicializace uživatele a repozitáře |
+| `gitea-init` | `gitea-init-t474` | jednorázová inicializace účtů, repozitáře, ochrany `main` a CI runneru |
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
 | `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | varianta B: agent nad Claude Agent SDK za interním `POST /run` |
-| `staging` | `staging-t474` | sestavený e-shop pod Gunicornem pro skryté scénáře Validátoru |
+| `staging` | `staging-t474` | build e-shopu pod Gunicornem pro skryté scénáře Validátoru |
+| `egress` | `egress-t474` | CONNECT proxy s allowlistem, jediná cesta ven |
+| `ci` | `ci-t474` | Gitea Actions runner (host režim, bez Docker socketu) |
 | `adminer` | `adminer-t474` | správa databáze |
 
 ## Struktura
 
 ```
-factory/        Django projekt (config/, core/ doména bez frameworku, runners/ agenti nad API, web/, tasks/, tests/)
+factory/        Django projekt (config/, core/ doména bez frameworku, runners/ agenti a replay, recordings/ záznamy pro demo, web/, tasks/, tests/)
 target-shop/    cílový Flask e-shop + jeho testy
 gitea/          inicializace Gitea a reset demo repozitáře (reset-target-repo.sh)
 holdout/        skryté scénáře Validátoru (YAML), vidí je jen factory/worker
-staging/        staging: Gunicorn + řídicí API pro nasazení sestavení
-prompts/        systémové prompty agentů (Triage, Reproduktor, Programátor)
+staging/        staging: Gunicorn + řídicí API pro deploy buildu
+prompts/        systémové prompty agentů (Triage, Reproduktor, Programátor, Recenzent)
+egress/         CONNECT proxy s allowlistem
+ci/             image Gitea Actions runneru (act_runner, Python s pytest/ruff/mypy)
+scripts/        demo.sh (replay dema), check-guardrails.sh
 agent-sandbox/  varianta A: FastAPI exec API s allowlistem nástrojů
 agent-runner/   varianta B: Claude Agent SDK + FastAPI obálka, politika nástrojů
-docs/           zadání, průběh, rozhodnutí
+docs/           zadání, průběh, rozhodnutí, tutoriál, scénář dema, screenshoty
 ```
 
 Závislosti spravuje `uv` (`pyproject.toml` + `uv.lock` v `factory/` a `target-shop/`). Lock se aktualizuje taky v kontejneru:
