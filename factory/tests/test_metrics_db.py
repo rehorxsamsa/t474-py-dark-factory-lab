@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.test import Client
 from django.utils import timezone
 
 from core.git_hosting import CiStatus
@@ -58,3 +59,42 @@ def test_post_merge_ci_is_not_checked_before_merge() -> None:
     services.record_post_merge_ci(run_id)
 
     assert Run.objects.get(pk=run_id).post_merge_ci == ""
+
+
+def test_metrics_api_splits_variants(client: Client) -> None:
+    measured_run_to_pull_request("api")
+    measured_run_to_pull_request("sdk")
+
+    body = client.get("/api/metrics?period=all").json()
+
+    assert body["period"] == "all"
+    assert body["variants"]["api"]["pull_requests"] == 1
+    assert body["variants"]["sdk"]["pull_requests"] == 1
+    assert body["variants"]["all"]["runs"] == 2
+    assert body["variants"]["all"]["autonomous_success"] == 1.0
+    assert body["outcomes"]["api"] == {"pr_open": 1}
+    assert len(body["daily"]) == 2
+
+
+def test_metrics_api_rejects_unknown_period(client: Client) -> None:
+    assert client.get("/api/metrics?period=year").status_code == 422
+
+
+def test_metrics_page_shows_table_and_charts(client: Client) -> None:
+    measured_run_to_pull_request("api")
+
+    page = client.get("/metrics").content.decode()
+
+    assert "Autonomní úspěšnost" in page
+    assert "A – Messages API" in page
+    assert 'id="chart-outcomes"' in page
+    assert 'id="chart-data"' in page
+
+
+def test_metrics_page_without_measured_runs(client: Client) -> None:
+    run_to_pull_request()  # fake: not measured
+
+    page = client.get("/metrics?period=bogus").content.decode()
+
+    assert "zatím neproběhl žádný běh" in page
+    assert 'id="chart-outcomes"' not in page

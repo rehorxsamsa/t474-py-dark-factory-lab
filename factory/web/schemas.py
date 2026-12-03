@@ -1,13 +1,15 @@
 """Pydantic v2 schemas of the REST API and their builders from Django models."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from core.metrics import Metrics
 from core.run_machine import RunState
 from core.tickets import TicketStatus
+from web.metrics import MetricsReport
 from web.models import AgentCall, Run, Step, Ticket
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -186,3 +188,87 @@ class KillSwitchOut(BaseModel):
     halted_runs: int = 0
     purged_tasks: int = 0
     revoked_tasks: int = 0
+
+
+class VariantMetricsOut(BaseModel):
+    """The seven metrics of one variant; `null` where there is nothing to measure yet."""
+
+    runs: int
+    finished: int
+    pull_requests: int
+    merged: int
+    rejected: int
+    escalated: int
+    autonomous_success: float | None
+    pr_approval: float | None
+    lead_time_seconds: float | None
+    cost_per_merge_usd: float | None
+    tokens_per_merge: int | None
+    cost_per_pr_usd: float | None
+    total_cost_usd: float
+    total_tokens: int
+    holdout_pass_rate: float | None
+    regressions: int
+    review_rounds: float | None
+
+
+class DailyPointOut(BaseModel):
+    day: date
+    variant: str
+    runs: int
+    tokens: int
+    cost_usd: float
+
+
+class MetricsOut(BaseModel):
+    period: str
+    variants: dict[str, VariantMetricsOut]
+    outcomes: dict[str, dict[str, int]]
+    daily: list[DailyPointOut]
+
+
+def _float(value: Decimal | None) -> float | None:
+    return None if value is None else float(value)
+
+
+def variant_metrics_out(m: Metrics) -> VariantMetricsOut:
+    return VariantMetricsOut(
+        runs=m.runs,
+        finished=m.finished,
+        pull_requests=m.pull_requests,
+        merged=m.merged,
+        rejected=m.rejected,
+        escalated=m.escalated,
+        autonomous_success=m.autonomous_success,
+        pr_approval=m.pr_approval,
+        lead_time_seconds=m.lead_time.total_seconds() if m.lead_time else None,
+        cost_per_merge_usd=_float(m.cost_per_merge),
+        tokens_per_merge=m.tokens_per_merge,
+        cost_per_pr_usd=_float(m.cost_per_pr),
+        total_cost_usd=float(m.total_cost),
+        total_tokens=m.total_tokens,
+        holdout_pass_rate=m.holdout_pass_rate,
+        regressions=m.regressions,
+        review_rounds=m.review_rounds,
+    )
+
+
+def metrics_out(report: MetricsReport) -> MetricsOut:
+    return MetricsOut(
+        period=report.period,
+        variants={k: variant_metrics_out(m) for k, m in report.metrics.items()},
+        outcomes={
+            variant: {state.value: n for state, n in counts.items()}
+            for variant, counts in report.outcomes.items()
+        },
+        daily=[
+            DailyPointOut(
+                day=p.day,
+                variant=p.variant,
+                runs=p.runs,
+                tokens=p.tokens,
+                cost_usd=float(p.cost_usd),
+            )
+            for p in report.daily
+        ],
+    )

@@ -7,16 +7,19 @@ from core.git_hosting import GitHostingError
 from core.run_machine import InvalidTransitionError
 from web import services
 from web.health import build_health_service
+from web.metrics import DEFAULT_PERIOD, UnknownPeriodError, metrics_report
 from web.models import Run, Ticket
 from web.schemas import (
     CheckOut,
     ErrorOut,
     HealthOut,
     KillSwitchOut,
+    MetricsOut,
     RunDetailOut,
     RunOut,
     TicketIn,
     TicketOut,
+    metrics_out,
     run_detail_out,
     run_out,
     ticket_out,
@@ -108,6 +111,18 @@ def merge_run(request: HttpRequest, run_id: int) -> Status[RunOut] | Status[Erro
     except GitHostingError as exc:
         return Status(502, ErrorOut(detail=f"Git hosting selhal: {exc}"))
     return Status(200, run_out(Run.objects.select_related("ticket").get(pk=run_id)))
+
+
+@api.get("/metrics", response={200: MetricsOut, 422: ErrorOut})
+def metrics(
+    request: HttpRequest, period: str = DEFAULT_PERIOD
+) -> Status[MetricsOut] | Status[ErrorOut]:
+    """Metrics of variants A and B (and both together) for `period`: 7d, 30d or all."""
+    try:
+        report = metrics_report(period)
+    except UnknownPeriodError:
+        return Status(422, ErrorOut(detail=f"Neznámé období: {period} (7d, 30d, all)."))
+    return Status(200, metrics_out(report))
 
 
 @api.get("/kill-switch", response=KillSwitchOut)

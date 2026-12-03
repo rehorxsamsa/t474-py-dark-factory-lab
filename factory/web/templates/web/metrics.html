@@ -1,0 +1,133 @@
+{% extends "web/base.html" %}
+
+{% block title %}Metriky – Dark Factory Lab{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h3">Metriky a srovnání A/B</h1>
+        <p class="text-body-secondary mb-0">Kolik práce továrna odvede, za kolik a jak spolehlivě. Počítají se jen běhy se skutečným modelem: varianta A (vlastní smyčka nad Messages API) a varianta B (Claude Agent SDK). Falešné běhy a přehrávky ze záznamu se nepočítají.</p>
+    </div>
+    <nav class="btn-group" aria-label="Období">
+        {% for key, label in periods %}
+        <a class="btn btn-sm {% if key == period %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="?period={{ key }}"{% if key == period %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+</div>
+
+{% if measured_runs %}
+<div class="row g-3 mt-2">
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h6">Jak běhy dopadly</h2>
+            <div class="chart-box"><canvas id="chart-outcomes" role="img" aria-label="Počet běhů podle výsledku a varianty"></canvas></div>
+        </div></div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h6">Útrata po dnech (USD)</h2>
+            <div class="chart-box"><canvas id="chart-daily" role="img" aria-label="Cena v USD po dnech podle varianty"></canvas></div>
+        </div></div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h6">Cena za otevřený PR (USD)</h2>
+            <div class="chart-box chart-box-sm"><canvas id="chart-cost" role="img" aria-label="Cena za otevřený PR podle varianty"></canvas></div>
+        </div></div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h6">Lead time do PR (minuty)</h2>
+            <div class="chart-box chart-box-sm"><canvas id="chart-lead" role="img" aria-label="Průměrný lead time podle varianty"></canvas></div>
+        </div></div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-secondary mt-3">Za zvolené období zatím neproběhl žádný běh se skutečným modelem. Spusť ticket ve variantě A nebo B, případně zvol delší období.</div>
+{% endif %}
+
+<h2 class="h5 mt-4">Metriky ze zadání</h2>
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+    <thead>
+    <tr><th>Metrika</th>{% for column in columns %}<th class="text-end">{{ column }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+        <td>{{ row.label }}{% if row.help %}<div class="small text-body-secondary">{{ row.help }}</div>{% endif %}</td>
+        {% for value in row.values %}<td class="text-end text-nowrap">{{ value }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+
+{{ chart_data|json_script:"chart-data" }}
+<style>
+    .chart-box { position: relative; height: 260px; }
+    .chart-box-sm { height: 200px; }
+    :root { --series-api: #338ced; --series-sdk: #e76624; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+    const data = JSON.parse(document.getElementById("chart-data").textContent);
+    if (typeof Chart === "undefined" || !document.getElementById("chart-outcomes")) return;
+
+    const css = getComputedStyle(document.documentElement);
+    const color = key => css.getPropertyValue(`--series-${key}`).trim();
+    const text = css.getPropertyValue("--bs-secondary-color").trim() || "#9c9c9c";
+    const grid = "rgba(255, 255, 255, 0.08)";
+    Chart.defaults.color = text;
+    Chart.defaults.font.family = css.getPropertyValue("--bs-body-font-family");
+
+    const bar = (values, v) => ({
+        label: v.label, data: values, backgroundColor: color(v.key),
+        borderRadius: 4, borderSkipped: "start", borderColor: "transparent",
+        borderWidth: 2, maxBarThickness: 48,
+    });
+    const scales = (unit) => ({
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: grid }, ticks: { precision: unit === "count" ? 0 : undefined } },
+    });
+    const options = (unit, format) => ({
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+            legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8 } },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw === null ? "–" : format(ctx.raw)}` } },
+        },
+        scales: scales(unit),
+    });
+    const usd = value => `$${Number(value).toFixed(3)}`;
+
+    new Chart(document.getElementById("chart-outcomes"), {
+        type: "bar",
+        data: { labels: data.outcome_labels, datasets: data.variants.map(v => bar(v.outcomes, v)) },
+        options: options("count", value => `${value} běhů`),
+    });
+    new Chart(document.getElementById("chart-daily"), {
+        type: "bar",
+        data: { labels: data.days, datasets: data.variants.map(v => bar(v.daily_cost, v)) },
+        options: options("usd", usd),
+    });
+    const single = (id, field, format) => new Chart(document.getElementById(id), {
+        type: "bar",
+        data: {
+            labels: data.variants.map(v => v.label),
+            datasets: [{
+                data: data.variants.map(v => v[field]),
+                backgroundColor: data.variants.map(v => color(v.key)),
+                borderRadius: 4, borderSkipped: "start", maxBarThickness: 64,
+            }],
+        },
+        options: { ...options("value", format), plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ctx.raw === null ? "–" : format(ctx.raw) } } } },
+    });
+    single("chart-cost", "cost_per_pr", usd);
+    single("chart-lead", "lead_minutes", value => `${Number(value).toFixed(1)} min`);
+})();
+</script>
+{% endblock %}
