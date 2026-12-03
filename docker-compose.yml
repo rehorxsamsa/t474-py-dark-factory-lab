@@ -19,6 +19,7 @@ x-factory-env: &factory-env
   AGENT_RUNNER_URL: http://agent-runner:8000
   STAGING_URL: http://staging:9000
   STAGING_SHOP_URL: http://staging:8000
+  STAGING_SLOTS: ${STAGING_SLOTS:-3}
   HOLDOUT_DIR: /holdout
   PROMPTS_DIR: /prompts
   AGENT_RUNNER: ${AGENT_RUNNER:-fake}
@@ -75,7 +76,8 @@ services:
     image: t474-factory
     container_name: worker-t474
     networks: [backend]
-    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+    # Souběžné kroky běhů; s více sloty stagingu (STAGING_SLOTS) běží i validace souběžně.
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=${WORKER_CONCURRENCY:-4}"]
     environment: *factory-env
     volumes:
       - ./factory:/app
@@ -241,13 +243,15 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 512m
-    cpus: 0.5
+    mem_limit: 768m
+    cpus: 1
     pids_limit: 256
     networks: [backend]
     environment:
       RELEASES_ROOT: /work/releases
       SHOP_PORT: "8000"
+      # Počet souběžných validací; slot n poslouchá na 8000 + n (D104).
+      SHOP_SLOTS: ${STAGING_SLOTS:-3}
     volumes:
       - ./staging:/app:ro
       - sandbox-work:/work:ro

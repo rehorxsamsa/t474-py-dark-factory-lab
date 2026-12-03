@@ -5,6 +5,7 @@ This is the only place that decides which `AgentRunner`, `Workspace` and
 as arguments.
 """
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -31,13 +32,22 @@ from runners.replay import RecordedAgentRunner, Recording, load_recordings
 from runners.sandbox_client import SandboxClient
 from runners.sdk_runner import AgentSdkRunner
 from runners.tools import ToolExecutor
-from runners.validator import Builds, HoldoutValidator, StagingClient, load_scenarios
+from runners.validator import (
+    Builds,
+    HoldoutValidator,
+    StagingClient,
+    StagingSlot,
+    load_scenarios,
+    pick_free_slot,
+    shop_url_for_slot,
+)
 from web.kill_switch import RedisStopSwitch
 from web.repositories import DjangoRunRepository
 
 LOCK_TIMEOUT_SECONDS = 1200  # longer than the slowest agent call (AGENT_RUNNER_TIMEOUT_SECONDS)
 SANDBOX_TIMEOUT_SECONDS = 180  # longer than the sandbox's own 120 s command limit
 AGENT_RUNNER_TIMEOUT_SECONDS = 900  # one whole SDK agent run (many turns)
+STAGING_POLL_SECONDS = 1.0
 STAGING_LOCK_SECONDS = 900  # one validation: ~25 scenarios × 2 builds × a fresh deploy each
 
 # Roles with a real LLM agent in variants A and B (the Validator is deterministic code).
@@ -123,24 +133,38 @@ def build_validator(builds: Builds) -> HoldoutValidator:
     return HoldoutValidator(
         scenarios=load_scenarios(Path(settings.HOLDOUT_DIR)),
         builds=builds,
-        staging=StagingClient(httpx.Client(base_url=settings.STAGING_URL, timeout=60)),
-        shop=httpx.Client(base_url=settings.STAGING_SHOP_URL, timeout=10),
-        staging_lock=staging_lock,
+        slot=staging_slot,
     )
 
 
 @contextmanager
-def staging_lock() -> Iterator[None]:
-    """One staging serves one validation at a time; others wait for it."""
+def staging_slot() -> Iterator[StagingSlot]:
+    """Reserve a free staging slot (a Redis lock per slot); waits while all are busy."""
     client = redis.Redis.from_url(settings.REDIS_URL)
-    lock: Lock = client.lock("factory:staging-lock", timeout=STAGING_LOCK_SECONDS)
-    if not lock.acquire(blocking=True, blocking_timeout=STAGING_LOCK_SECONDS):
-        raise TimeoutError("Staging je dlouho obsazený jinou validací.")
+    locks: dict[int, Lock] = {}
+
+    def try_lock(slot: int) -> bool:
+        lock: Lock = client.lock(f"factory:staging-slot:{slot}", timeout=STAGING_LOCK_SECONDS)
+        if lock.acquire(blocking=False):
+            locks[slot] = lock
+            return True
+        return False
+
+    deadline = time.monotonic() + STAGING_LOCK_SECONDS
+    while (slot := pick_free_slot(try_lock, settings.STAGING_SLOTS)) is None:
+        if time.monotonic() > deadline:
+            raise TimeoutError("Všechny sloty stagingu jsou dlouho obsazené jinými validacemi.")
+        time.sleep(STAGING_POLL_SECONDS)
     try:
-        yield
+        yield StagingSlot(
+            staging=StagingClient(httpx.Client(base_url=settings.STAGING_URL, timeout=60), slot),
+            shop=httpx.Client(
+                base_url=shop_url_for_slot(settings.STAGING_SHOP_URL, slot), timeout=10
+            ),
+        )
     finally:
         with suppress(LockError):
-            lock.release()
+            locks[slot].release()
 
 
 def build_sdk_runner() -> AgentSdkRunner:

@@ -10,7 +10,14 @@ import pytest
 
 from core.agents import AgentOutcome, AgentRole, RunContext
 from core.holdout import Scenario
-from runners.validator import HoldoutValidator, StagingClient, run_scenario
+from runners.validator import (
+    HoldoutValidator,
+    StagingClient,
+    StagingSlot,
+    pick_free_slot,
+    run_scenario,
+    shop_url_for_slot,
+)
 from tests.support import TICKET
 
 CTX = RunContext(run_id=4, ticket=TICKET, attempt=1)
@@ -76,17 +83,14 @@ def shop_for(staging: FakeStaging, totals: dict[str, Any]) -> httpx.Client:
     return httpx.Client(base_url="http://shop", transport=httpx.MockTransport(handler))
 
 
-@contextmanager
-def no_lock() -> Iterator[None]:
-    yield
-
-
 def make_validator(totals: dict[str, Any]) -> tuple[HoldoutValidator, FakeStaging]:
     staging = FakeStaging()
-    validator = HoldoutValidator(
-        SCENARIOS, FakeBuilds(), staging, shop_for(staging, totals), no_lock
-    )
-    return validator, staging
+
+    @contextmanager
+    def one_slot() -> Iterator[StagingSlot]:
+        yield StagingSlot(staging, shop_for(staging, totals))
+
+    return HoldoutValidator(SCENARIOS, FakeBuilds(), one_slot), staging
 
 
 def test_passing_fix() -> None:
@@ -152,10 +156,29 @@ def test_staging_client() -> None:
         return httpx.Response(200 if good else 502, text="nenaběhlo")
 
     client = StagingClient(
-        httpx.Client(base_url="http://staging", transport=httpx.MockTransport(handler))
+        httpx.Client(base_url="http://staging", transport=httpx.MockTransport(handler)), slot=2
     )
 
     client.deploy("/work/releases/good")
     with pytest.raises(RuntimeError, match="nenaběhlo"):
         client.deploy("/work/releases/broken")
     assert json.loads(seen[0].content) == {"path": "/work/releases/good"}
+    assert seen[0].url.path == "/slots/2/deploy"
+
+
+def test_shop_url_for_slot() -> None:
+    assert shop_url_for_slot("http://staging:8000", 0) == "http://staging:8000"
+    assert shop_url_for_slot("http://staging:8000", 2) == "http://staging:8002"
+
+
+def test_pick_free_slot_takes_the_first_free_one() -> None:
+    busy = {0, 1}
+    tried: list[int] = []
+
+    def try_lock(slot: int) -> bool:
+        tried.append(slot)
+        return slot not in busy
+
+    assert pick_free_slot(try_lock, 3) == 2
+    assert tried == [0, 1, 2]
+    assert pick_free_slot(lambda slot: False, 3) is None

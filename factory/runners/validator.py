@@ -7,8 +7,10 @@ sandbox or the agent runner.
 import time
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 import yaml
@@ -43,13 +45,36 @@ class Staging(Protocol):
 
 
 class StagingClient:
-    def __init__(self, http: httpx.Client) -> None:
+    """Deploys builds into one staging slot (D104)."""
+
+    def __init__(self, http: httpx.Client, slot: int = 0) -> None:
         self._http = http
+        self._slot = slot
 
     def deploy(self, path: str) -> None:
-        response = self._http.post("/deploy", json={"path": path})
+        response = self._http.post(f"/slots/{self._slot}/deploy", json={"path": path})
         if response.status_code != 200:
             raise RuntimeError(f"Staging nenasadil {path}: {response.text[:500]}")
+
+
+@dataclass(frozen=True, slots=True)
+class StagingSlot:
+    """One staging slot reserved for one validation: where to deploy, where the shop answers."""
+
+    staging: Staging
+    shop: httpx.Client
+
+
+def shop_url_for_slot(base_url: str, slot: int) -> str:
+    """Slot n serves the shop on the base port + n (http://staging:8000 → :8001 …)."""
+    parts = urlsplit(base_url)
+    port = (parts.port or 80) + slot
+    return urlunsplit(parts._replace(netloc=f"{parts.hostname}:{port}"))
+
+
+def pick_free_slot(try_lock: Callable[[int], bool], count: int) -> int | None:
+    """The first slot whose lock could be taken, or None when all are busy."""
+    return next((slot for slot in range(count) if try_lock(slot)), None)
 
 
 def run_scenario(shop: httpx.Client, scenario: Scenario) -> ScenarioResult:
@@ -84,25 +109,21 @@ class HoldoutValidator:
         self,
         scenarios: Sequence[Scenario],
         builds: Builds,
-        staging: Staging,
-        shop: httpx.Client,
-        staging_lock: Callable[[], AbstractContextManager[object]],
+        slot: Callable[[], AbstractContextManager[StagingSlot]],
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._scenarios = list(scenarios)
         self._builds = builds
-        self._staging = staging
-        self._shop = shop
-        self._lock = staging_lock
+        self._slot = slot
         self._clock = clock
 
     def run(self, role: AgentRole, ctx: RunContext) -> AgentResult:
         if role is not AgentRole.VALIDATOR:
             raise KeyError(role)
         started = self._clock()
-        with self._lock():  # one staging, so one validation at a time
-            baseline = self._run_all(self._builds.release(ctx.run_id, "baseline"))
-            current = self._run_all(self._builds.release(ctx.run_id, "current"))
+        with self._slot() as slot:  # a free staging slot; other validations use the others
+            baseline = self._run_all(slot, self._builds.release(ctx.run_id, "baseline"))
+            current = self._run_all(slot, self._builds.release(ctx.run_id, "current"))
         verdict: Verdict = evaluate(baseline, current)
         return AgentResult(
             outcome=AgentOutcome.PASSED if verdict.passed else AgentOutcome.SCENARIO_FAILED,
@@ -113,9 +134,9 @@ class HoldoutValidator:
             output=f"{verdict.summary}\n\n{verdict.report}",
         )
 
-    def _run_all(self, build: str) -> list[ScenarioResult]:
+    def _run_all(self, slot: StagingSlot, build: str) -> list[ScenarioResult]:
         results = []
         for scenario in self._scenarios:
-            self._staging.deploy(build)  # fresh process = clean global state per scenario
-            results.append(run_scenario(self._shop, scenario))
+            slot.staging.deploy(build)  # fresh process = clean global state per scenario
+            results.append(run_scenario(slot.shop, scenario))
         return results

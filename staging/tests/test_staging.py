@@ -70,14 +70,37 @@ def test_switching_builds(shop: ShopProcess, tmp_path: Path) -> None:
 
 
 def test_controller_api(shop: ShopProcess, tmp_path: Path) -> None:
-    client = TestClient(create_app(shop))
+    client = TestClient(create_app([shop]))
     good = make_release(tmp_path / "releases", "ok", "v1")
     broken = make_release(tmp_path / "releases", "broken", "v1", broken=True)
     outside = make_release(tmp_path, "outside", "v1")
 
     assert client.post("/deploy", json={"path": str(good)}).status_code == 200
-    assert client.get("/health").json()["current"] == str(good.resolve())
+    assert client.get("/health").json()["current"] == [str(good.resolve())]
     failed = client.post("/deploy", json={"path": str(broken)})
     assert failed.status_code == 502 and "nenaběhlo" in failed.json()["detail"]
     for path in (str(outside), str(tmp_path / "releases" / ".." / "outside"), "/etc"):
         assert client.post("/deploy", json={"path": path}).status_code == 502
+
+
+def test_slots_are_independent(tmp_path: Path) -> None:
+    """Two validations at once: each slot runs its own build on its own port."""
+    slots = [
+        ShopProcess(tmp_path / "releases", port=18_766 + n, start_timeout_seconds=10)
+        for n in range(2)
+    ]
+    client = TestClient(create_app(slots))
+    a = make_release(tmp_path / "releases", "run-1-current", "a")
+    b = make_release(tmp_path / "releases", "run-2-current", "b")
+    try:
+        assert client.post("/slots/0/deploy", json={"path": str(a)}).status_code == 200
+        assert client.post("/slots/1/deploy", json={"path": str(b)}).status_code == 200
+        httpx.post(f"{slots[0].url}/count")
+
+        assert httpx.post(f"{slots[0].url}/count").json() == {"count": 2, "version": "a"}
+        assert httpx.post(f"{slots[1].url}/count").json() == {"count": 1, "version": "b"}
+        assert client.get("/health").json()["slots"] == 2
+        assert client.post("/slots/2/deploy", json={"path": str(a)}).status_code == 404
+    finally:
+        for shop in slots:
+            shop.stop()

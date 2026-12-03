@@ -134,6 +134,8 @@ REPLAY_STEP_SECONDS = float(env_decimal("REPLAY_STEP_SECONDS", Decimal("2")))
 HOLDOUT_DIR = env_str("HOLDOUT_DIR", "/holdout")
 STAGING_URL = env_str("STAGING_URL", "http://staging:9000")
 STAGING_SHOP_URL = env_str("STAGING_SHOP_URL", "http://staging:8000")
+# Concurrent validations; slot n serves the shop on the port of STAGING_SHOP_URL + n.
+STAGING_SLOTS = env_int("STAGING_SLOTS", 1)
 
 # --- Integrator: pull requests in Gitea (GIT_HOSTING=gitea) ---
 GITEA_URL = env_str("GITEA_URL", "http://gitea:3000")
