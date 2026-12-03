@@ -557,3 +557,10 @@ Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený pro
 - Za každou kapitolou je kvíz se skrytými odpověďmi a slovník pojmů se skrytým vysvětlením. Celkem 153 otázek a 149 pojmů.
 - Screenshoty (domovská stránka, architektura, holdout, metriky) jsou vložené jako data URI. Domovská stránka je i v README (`docs/img/home.png`).
 - Generuje se z `docs/tutorial/*.md` a `tools/tutorial/` (`build.py`, `--check`). Generátor prošel ruff a `mypy --strict`, stránka v Playwright bez chyb v konzoli a bez rozbitých odkazů.
+
+## Prezentace `docs/prezentace.pptx` (2026-12-03)
+
+- 17 snímků v pěti sekcích (úvod, jak továrna funguje, proč tomu věřit, výsledky, zkušenosti a závěr), u každého poznámky pro přednášejícího.
+- Čísla z živých běhů a auditu, nativní graf ceny běhů a screenshoty dashboardu, holdoutu a metrik.
+- Generuje `tools/presentation/build.js` (pptxgenjs 4.0.1 v kontejneru `node:24-slim`). Prošla validací OOXML a vizuální kontrolou v LibreOffice.
+- Screenshot metrik (`docs/img/metrics.png`) je obnovený s daty. Popisek volání bez uloženého modelu je teď „neuvedeno (starší běh)“.

@@ -10,6 +10,7 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 
 - Tutoriál (9 kapitol, poslední „AI v praxi“): [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
 - **Interaktivní tutoriál v jednom souboru:** [`docs/tutorial.html`](docs/tutorial.html). Má menu vlevo, kvíz se skrytými odpověďmi a slovník pojmů za každou kapitolou (153 otázek, 149 pojmů), hledání a tmavý režim a funguje offline
+- **Prezentace:** [`docs/prezentace.pptx`](docs/prezentace.pptx) (17 snímků s poznámkami pro přednášejícího). Generuje ji `tools/presentation/build.js`
 - Audit (prosinec 2026): [`docs/audit.md`](docs/audit.md)
 
 > **Stav:** hotové milníky 1–7 (MVP) a audit. Naostro továrna opravila všech 10 vložených chyb (každou za $0,12–0,24). Ticket projde celou továrnou až do skutečného pull requestu v Gitea se zelenou CI. Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude: varianta A (`AGENT_RUNNER=api`), nebo varianta B (`AGENT_RUNNER=sdk`). Validátor spouští skryté scénáře proti stagingu, Integrátor otevře PR a merge schvaluje člověk. Bez API klíče jde celé demo přehrát ze záznamu (`AGENT_RUNNER=replay`, $0). Výchozí `AGENT_RUNNER=fake` je skriptovaný a do Gitea nic neposílá. Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
@@ -229,6 +230,13 @@ docker run --rm -u 1000:1000 -v "$PWD:/w" -w /w python:3.13-slim python tools/tu
 docker run --rm -u 1000:1000 -v "$PWD:/w:ro" -w /w python:3.13-slim python tools/tutorial/build.py --check
 ```
 
+Prezentaci `docs/prezentace.pptx` generuje `tools/presentation/build.js` (pptxgenjs, verze zamčené v `package-lock.json`) v jednorázovém kontejneru s Node:
+
+```bash
+docker run --rm -u 1000:1000 -v "$PWD:/w" -w /w/tools/presentation -e npm_config_cache=/tmp/npm \
+    node:24-slim sh -c "npm ci && node build.js"
+```
+
 Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
 
 ## Služby
@@ -265,6 +273,7 @@ agent-sandbox/  varianta A: FastAPI exec API s allowlistem nástrojů
 agent-runner/   varianta B: Claude Agent SDK + FastAPI obálka, politika nástrojů
 docs/           zadání, průběh, rozhodnutí, tutoriál (kapitoly + tutorial.html), scénář dema, screenshoty
 tools/tutorial/ generátor docs/tutorial.html (build.py, šablona, kvízy a slovník)
+tools/presentation/ generátor docs/prezentace.pptx (build.js, pptxgenjs)
 ```
 
 Závislosti spravuje `uv` (`pyproject.toml` + `uv.lock` v `factory/` a `target-shop/`). Lock se aktualizuje taky v kontejneru:

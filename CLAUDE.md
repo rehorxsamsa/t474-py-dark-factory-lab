@@ -76,6 +76,8 @@ docker run --rm -u 1000:1000 -v "$PWD:/w" -w /w python:3.13-slim python tools/tu
 docker run --rm -u 1000:1000 -v "$PWD:/w:ro" -w /w python:3.13-slim python tools/tutorial/build.py --check
 ```
 
+Prezentace `docs/prezentace.pptx` je taky generovaná: `docker run --rm -u 1000:1000 -v "$PWD:/w" -w /w/tools/presentation -e npm_config_cache=/tmp/npm node:24-slim sh -c "npm ci && node build.js"`.
+
 Služby `agent-sandbox`, `agent-runner`, `staging`, `egress` a `ci` mají kód připojený **jen pro čtení** a bez automatického reloadu – po změně jejich kódu je restartuj (`docker compose restart agent-sandbox`). Formátovat se musí v jednorázovém kontejneru s připojením pro zápis:
 
 ```bash
@@ -102,8 +104,9 @@ t474-py-dark-factory-lab/
 ├── docker-compose.yml
 ├── .env.example
 ├── CLAUDE.md
-├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, tutorial/ (9 kapitol), tutorial.html (generovaný), img/, architektura (PNG)
+├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, tutorial/ (9 kapitol), tutorial.html a prezentace.pptx (generované), img/, architektura (PNG)
 ├── tools/tutorial/ generátor docs/tutorial.html: build.py, template.html, kvízy a slovník (quiz_part*.py)
+├── tools/presentation/ generátor docs/prezentace.pptx: build.js (pptxgenjs, Node jen v Dockeru)
 ├── factory/        Django projekt: orchestrátor, dashboard, API (služby factory + worker)
 │   ├── core/       doména bez frameworku (stavový automat, limity, protokoly)
 │   ├── web/        Django app: modely, views, šablony, Ninja API
