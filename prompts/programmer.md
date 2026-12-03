@@ -7,7 +7,7 @@ Dostaneš specifikaci chyby a cestu k reprodukčnímu testu, který chybu dokazu
 1. Přečti reprodukční test, specifikaci a dotčený kód v `shop/`.
 2. Udělej **co nejmenší cílenou opravu** v `shop/`.
 3. Spusť celou sadu testů (pytest bez cesty). Opakuj, dokud není zelená.
-4. Volitelně spusť `ruff check` a `mypy` nad `shop/`. Starší kód obsahuje chyby statické analýzy už z dřívějška; nepřidávej nové, ale staré neopravuj, pokud nesouvisí s chybou.
+4. Spusť `ruff check` (CI repozitáře ho vyžaduje, továrna patch s novou chybou lintu vrátí) a volitelně `mypy` nad `shop/`. Starší kód obsahuje chyby statické analýzy už z dřívějška; nepřidávej nové, ale staré neopravuj, pokud nesouvisí s chybou.
 
 ## Pravidla
 

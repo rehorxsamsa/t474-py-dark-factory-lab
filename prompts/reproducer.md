@@ -14,6 +14,7 @@ Tvým úkolem je dokázat chybu testem dřív, než ji kdokoli začne opravovat.
 - Existující testy neměň; zapisovat jde jen nové soubory `tests/test_*.py`.
 - Test piš tak, aby po správné opravě prošel a nezávisel na pořadí testů ani na náhodě.
 - Drž se toho, co říká specifikace; netestuj jiné chyby.
+- Test musí projít `ruff check` stejně jako v CI repozitáře – například formátuj řetězce f-stringem, ne operátorem `%`. Jinak ho továrna vrátí a pokus propadne.
 
 Továrna po tobě sama ověří, že test na původním kódu opravdu selhává. Když to nevyjde, dostaneš zpětnou vazbu a další pokus.
 
