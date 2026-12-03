@@ -75,6 +75,16 @@ for c in $INTERNAL_ONLY; do
     esac
 done
 
+echo "Porty hostitele:"
+for c in $containers; do
+    for ip in $(docker inspect -f '{{range $p, $b := .NetworkSettings.Ports}}{{range $b}}{{.HostIp}} {{end}}{{end}}' "$c"); do
+        case "$ip" in
+            127.0.0.1|::1) check "$c port jen na localhost" ok ;;
+            *) check "$c port jen na localhost" "vystaven na $ip" ;;
+        esac
+    done
+done
+
 if [ "$failures" -eq 0 ]; then
     echo "Guardrails v pořádku."
 else

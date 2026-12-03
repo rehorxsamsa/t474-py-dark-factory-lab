@@ -47,7 +47,7 @@ services:
       <<: *factory-env
       RUN_MIGRATIONS: "1"
     ports:
-      - "8080:8000"
+      - "127.0.0.1:8080:8000"
     volumes:
       - ./factory:/app
       - ./prompts:/prompts:ro
@@ -123,7 +123,7 @@ services:
       GITEA__repository__DEFAULT_BRANCH: main
       GITEA__actions__ENABLED: "true"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - gitea-data:/data
     healthcheck:
@@ -251,7 +251,7 @@ services:
     environment:
       ADMINER_DEFAULT_SERVER: db
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     depends_on:
       - db
     restart: unless-stopped
