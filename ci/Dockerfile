@@ -2,7 +2,7 @@ FROM gitea/act_runner:0.6.1 AS runner
 
 FROM python:3.13-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /uvx /bin/
 COPY --from=runner /usr/local/bin/act_runner /usr/local/bin/act_runner
 
 RUN apt-get update \

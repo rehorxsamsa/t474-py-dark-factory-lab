@@ -108,7 +108,7 @@ services:
     restart: unless-stopped
 
   gitea:
-    image: gitea/gitea:1
+    image: gitea/gitea:1.27
     container_name: gitea-t474
     networks: [public, backend]
     environment:
@@ -135,7 +135,7 @@ services:
 
   # Jednorázově založí uživatele a repozitář target-shop v Gitea (idempotentní).
   gitea-init:
-    image: gitea/gitea:1
+    image: gitea/gitea:1.27
     container_name: gitea-init-t474
     networks: [backend]
     entrypoint: ["/bin/sh", "/init/gitea-init.sh"]
