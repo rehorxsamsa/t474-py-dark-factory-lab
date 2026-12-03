@@ -363,3 +363,74 @@ Za M6 jsem utratil $0,82 a pár centů za diagnostické sondy.
 - **mypy v CI e-shopu** je jen informativní, protože legacy kód má chyby typů už v původním stavu.
 - **PR #2 a #3** v Gitea čekají na lidskou bránu, PR #1 bylo zkušební PR pro CI a je zavřené.
 - **Čistý Debian 13:** kritérium „do 5 minut“ závisí hlavně na stažení a sestavení images. Na tomto stroji s cache to trvá 27 s.
+
+## Milník 7 – metriky, srovnání A/B, replay, tutoriál a demo (2026-12-03)
+
+### Hotovo
+- **Metriky** (`core/metrics.py`):
+  - sedm metrik ze zadání pro A, B a celkem;
+  - stránka `/metrics` s tabulkou, výběrem období a čtyřmi grafy Chart.js;
+  - `GET /api/metrics`;
+  - definice metrik jsou v D81–D87.
+- **Regrese:** po merge se zjistí CI na `main` (`Run.post_merge_ci`, úloha `check_post_merge_ci`).
+- **HTMX polling:** seznam i detail běhu se obnovují po 3 s, dokud továrna pracuje.
+- **Replay** (`AGENT_RUNNER=replay`):
+  - odpovědi agentů ze záznamu, všechno ostatní naostro;
+  - příkaz `record_run`;
+  - záznamy pěti demo ticketů, z toho dva scénované (D90–D93).
+- **Demo:**
+  - `scripts/demo.sh` (příkaz `demo_replay`);
+  - scénář `docs/demo.md`;
+  - screenshoty v `docs/img/`.
+- **Dokumentace:**
+  - README aktualizované (replay, metriky, guardrails, služby);
+  - tutoriál `docs/tutorial/` s 8 kapitolami.
+
+### Ověření (vše v Dockeru)
+| Část | pytest | mypy --strict | ruff check / format |
+| --- | --- | --- | --- |
+| `factory` | 263 passed | bez chyb (92 souborů) | čisté |
+| `agent-sandbox` | 37 passed | bez chyb | čisté |
+| `agent-runner` | 36 passed | bez chyb | čisté |
+| `staging` | 3 passed | bez chyb | čisté |
+| `egress` | 7 passed | bez chyb | čisté |
+| `target-shop` | 17 passed | – | – |
+| `check-guardrails.sh` | Guardrails v pořádku | | |
+
+**Naostro, bez modelu ($0):**
+- **HTMX:** detail běhu přešel z `triage` do `pr_open` bez obnovení stránky. Polling se pak sám zastavil.
+- **Replay běhy #18–#22 a `scripts/demo.sh` (běhy #23–#27, 371 s):** všech pět demo ticketů dopadlo přesně podle zadání.
+  - ticket 1 → PR;
+  - ticket 2 → 1 vrácení od Recenzenta, pak PR;
+  - ticket 3 → unit testy zelené, skutečný holdout na stagingu zachytil 56,38 místo 56,39, druhá oprava prošla;
+  - ticket 4 → `rejected`;
+  - ticket 5 → `escalated`.
+  - PR #4–#9 v Gitea mají zelenou CI.
+- **`record_run`:** rekonstruované soubory se shodují s `git apply` diffu na původní e-shop (běhy #12, #13, #15).
+- **Metriky nad běhy #6–#15:**
+  - A: 9 běhů, autonomní úspěšnost 67 %, $0,216 za otevřený PR, lead time 2 min 9 s;
+  - B: 3 běhy, 67 %, $0,413 za otevřený PR (zahrnuje eskalovaný běh #14), 1 min 46 s.
+
+Za M7 jsem s modelem neutratil nic.
+
+### Stav MVP
+Milníky 1–7 jsou hotové. Stav akceptačních kritérií:
+
+- **`docker compose up` z čistého klonu bez ručních kroků:** ✓. Ověřeno v M6 za 27 s, ale s hotovými images. Čistý Debian 13 nebyl k dispozici.
+- **Ze 8 chyb opraví alespoň 6:** ✗ zatím **neověřeno**. Naostro továrna opravila chyby 1, 2 a 3, chyby 4–10 dosud neběžely. Odhad ceny je asi $0,25 na chybu.
+- **Žádný mergnutý PR nezpůsobí regresi:** ✓ zatím. Merge zatím proběhl jen u běhu #10, CI na `main` zelená.
+- **Scénáře 4 a 5 skončí odmítnutím, resp. eskalací:** ✓ živě (#6, #7) i v replay.
+- **Každý běh je dohledatelný v dashboardu** včetně promptů, výstupů a ceny: ✓.
+- **`mypy --strict` bez chyb a testy orchestrátoru:** ✓.
+- **README a český tutoriál:** ✓.
+
+### Zbývá
+- Živé ověření kritéria „6 z 8 chyb“ (vyžaduje schválení útraty).
+- Nahrání videa dema podle `docs/demo.md` (dělá uživatel).
+- Rozšíření GitHub (`GitHosting` pro GitHub), až po MVP.
+
+### Známé problémy a poznámky
+- **Replay a staging:** souběžné replaye se řadí za jeden staging, celé demo proto trvá asi 6 minut. Jednotlivý ticket 1 trvá 108 s.
+- **Mezera holdoutu:** oprava, která nezlepší žádnou skupinu scénářů, projde (D95). Je to záměr kvůli chybě 7 bez scénáře.
+- **Otevřené PR v Gitea:** PR #2–#9 čekají. Před demem stačí `sh gitea/reset-target-repo.sh`.
+- **Tvůj `.env`** má pořád `GIT_HOSTING=fake`. Replay i živé ověření jsem pouštěl s dočasným `GIT_HOSTING=gitea` (D46) a pak kontejnery vrátil na `.env`.

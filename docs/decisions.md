@@ -110,4 +110,24 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D77 | Merge | Merge provádí účet správce `factory`, ne robot, a jen když je CI zelená. Detail běhu ukazuje stav CI | Lidská brána zůstává člověku, robot si PR mergnout nemůže |
 | D78 | Kill switch | Příznak v Redisu. `POST /api/kill-switch` nastaví příznak, vyprázdní frontu (`purge`), revokuje běžící úlohy (SIGTERM) a rozpracované běhy převede do `escalated` („Zastaveno člověkem“). Otevřené PR zůstávají. Uvolnění `POST /api/kill-switch/release`. Výsledek agenta, který doběhne po zastavení, se zahodí | Požadavek zadání. Příznak brání tomu, aby se zastavená práce znovu naplánovala |
 | D79 | Chyby 401/403/404 od API | `AgentConfigurationError` ukončí běh eskalací hned, bez opakování | Neplatný klíč nebo chybějící model se dalším pokusem nespraví, jen by stál čas |
-| D80 | Úklid | Po skončení běhu nebo po otevření PR se smaže pracovní kopie i exportovaná sestavení. Starší běhy uklidí příkaz `cleanup_workspaces` | Sdílený volume jinak roste s každým během. Diff a test zůstávají v databázi |
+| D80 | Úklid | Po skončení běhu nebo po otevření PR se smaže pracovní kopie i exportované buildy. Starší běhy uklidí příkaz `cleanup_workspaces` | Sdílený volume jinak roste s každým během. Diff a test zůstávají v databázi |
+
+## 2026-12-03 – milník 7
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D81 | Které běhy měřit | Metriky počítají jen běhy variant A (`api`) a B (`sdk`). `fake` a `replay` se vynechávají | Skriptované a přehrané běhy nic nestojí a vždy uspějí, takže by zkreslily cenu i úspěšnost |
+| D82 | Autonomní úspěšnost | Podíl dokončených běhů (bez rozpracovaných), které došly do `pr_open` nebo `merged`. Odmítnuté tickety jsou ve jmenovateli | Definice zadání „tickety, které došly do PR bez eskalace“. Rozpracovaný běh ještě není výsledek |
+| D83 | Schválenost PR | Mergnuté PR / otevřené PR. „Bez úprav“ platí vždy, protože do větve PR zapisuje jen robot továrny | Továrna nemá jak zjistit ruční úpravy jinak. Do PR nikdo jiný nezapisuje |
+| D84 | Lead time | Od startu běhu po otevření PR, ne od vytvoření ticketu | Replay a srovnání A/B pouští stejný ticket znovu i po dnech. Od vytvoření ticketu by se měřilo čekání, ne práce továrny |
+| D85 | Cena za opravu | Veškerá útrata varianty (i neúspěšných běhů) / mergnuté PR. K tomu pomocná „cena za otevřený PR“ | Eskalace také stojí peníze. Bez merge by metrika neměla hodnotu |
+| D86 | Regrese | Po merge Celery úloha `check_post_merge_ci` počká na CI větve `main` (20 pokusů po 15 s) a výsledek uloží do `Run.post_merge_ci`. Regrese = mergnutý PR s neúspěšnou CI na `main` | Nejjednodušší měřitelný signál. CI na `main` běží po každém merge. Běh #10 (z M5) jsem doplnil zpětně podle současného stavu `main` |
+| D87 | Holdout pass rate | První verdikt Validátoru (`passed` / `scenario_failed`) / běhy, které došly k validaci | „Na první pokus“ ze zadání. Selhání infrastruktury se nepočítá jako verdikt |
+| D88 | Chart.js a HTMX | Z CDN s pevnou verzí (Chart.js 4.4.7, htmx 2.0.4), stejně jako Bootstrap | Bez Node a bez buildu. Dashboard je pro lokální demo |
+| D89 | HTMX polling | Seznam běhů a detail běhu se obnovují po 3 s jen dokud na běhu továrna pracuje (u detailu i dokud běží CI PR). Server pozná požadavek podle `HX-Request` a vrátí jen fragment | Když je hotovo, polling se sám zastaví a stránku zbytečně nezatěžuje |
+| D90 | Replay | Varianta `replay` nahradí jen model. Záznam se vybírá podle názvu ticketu. N-té volání role dostane n-tou odpověď (pořadí podle auditu běhu). Chybějící záznam eskaluje hned. Pauza `REPLAY_STEP_SECONDS` (2 s) po volání | Sandbox, testy, holdout, PR i CI běží naostro, takže záznam se musí doopravdy prosadit. Pauza dovolí sledovat demo v dashboardu |
+| D91 | Formát záznamu | JSON s celým obsahem zapisovaných souborů. `record_run` je rekonstruuje z diffu běhu nad původními soubory z dočasné kopie v sandboxu (id 1 000 000 + běh) | Audit ukládá jen výsledný diff. Sandbox má vždy čistou kopii původního repozitáře |
+| D92 | Scénované záznamy | Tickety 2 a 3 mají ručně napsané záznamy se smyčkou (review: kontrola `quantity < 0` propustí nulu; holdout: `Decimal` bez `ROUND_HALF_UP`). Dashboard je označí jako „scénovaný záznam“. Tickety 1, 4 a 5 jsou ze skutečných běhů #13, #6 a #7 | Model v živém běhu obě chyby opravil napoprvé. Schváleno uživatelem v plánu M7 |
+| D93 | Replay a Gitea | Replay publikuje do Git hostingu podle `GIT_HOSTING` (s `gitea` skutečné PR a CI). Varianta `fake` dál nikdy | Záznam obsahuje skutečný kód, PR v Gitea je součást dema |
+| D94 | Nahrání dema | Video nahrává uživatel podle `docs/demo.md`. Repozitář obsahuje `scripts/demo.sh` (replay pěti ticketů) a screenshoty v `docs/img/` | Nahrávání obrazovky Claude Code neumí. Schváleno uživatelem |
+| D95 | Oprava bez zlepšení | Validátor nechává projít opravu, která nezlepší žádnou skupinu scénářů (a nic nerozbije) | Chyba 7 nemá scénář (D60) a její správná oprava nesmí neprojít. Proti „opravě, která nic neopraví“ stojí červený test a Recenzent |
