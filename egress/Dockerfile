@@ -22,7 +22,7 @@ RUN uv sync --frozen --no-install-project \
 
 COPY --chown=egress:egress . .
 
-USER egress
+USER 1000:1000
 
 EXPOSE 3128
 CMD ["python", "-m", "proxy.server"]

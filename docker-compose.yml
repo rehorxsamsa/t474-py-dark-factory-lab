@@ -80,7 +80,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16
+    image: postgres:18
     container_name: db-t474
     networks: [backend]
     environment:
@@ -88,7 +88,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-factory}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-factory}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # PostgreSQL 18 ukládá data do /var/lib/postgresql/18/docker; převod ze 16: scripts/upgrade-postgres.sh
+      - db18-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
@@ -97,7 +98,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7
+    image: redis:8
     container_name: redis-t474
     networks: [backend]
     healthcheck:
@@ -108,7 +109,7 @@ services:
     restart: unless-stopped
 
   gitea:
-    image: gitea/gitea:1.27
+    image: gitea/gitea:28.4
     container_name: gitea-t474
     networks: [public, backend]
     environment:
@@ -135,7 +136,7 @@ services:
 
   # Jednorázově založí uživatele a repozitář target-shop v Gitea (idempotentní).
   gitea-init:
-    image: gitea/gitea:1.27
+    image: gitea/gitea:28.4
     container_name: gitea-init-t474
     networks: [backend]
     entrypoint: ["/bin/sh", "/init/gitea-init.sh"]
@@ -310,7 +311,7 @@ networks:
     internal: true
 
 volumes:
-  db-data:
+  db18-data:
   gitea-data:
   sandbox-work:
   gitea-secrets:

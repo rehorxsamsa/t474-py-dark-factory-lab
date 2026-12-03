@@ -21,7 +21,7 @@ RUN uv sync --frozen --no-install-project \
 
 COPY --chown=staging:staging . .
 
-USER staging
+USER 1000:1000
 
 # 9000 = deployment controller, 8000 = the deployed shop (Gunicorn)
 EXPOSE 8000 9000

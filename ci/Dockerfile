@@ -27,5 +27,5 @@ RUN uv sync --frozen --no-install-project \
     && rm -rf /tmp/uv-cache
 COPY --chown=ci:ci . .
 
-USER ci
+USER 1000:1000
 ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

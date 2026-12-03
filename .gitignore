@@ -19,3 +19,4 @@ htmlcov/
 
 # Playwright MCP (lokální screenshoty a snapshoty)
 .playwright-mcp/
+backups/

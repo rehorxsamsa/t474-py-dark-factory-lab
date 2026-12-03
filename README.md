@@ -47,6 +47,20 @@ Porty 8080 a 8081 používají i ostatní projekty ve workspace. Jiný běžíc�
 
 Heslo PostgreSQL se nastaví jen při prvním vytvoření volume. Pokud ho později změníš v `.env`, spusť `docker compose down -v`. Smaže to všechna data.
 
+### Aktualizace starší instalace
+
+Instalace z doby před auditem (PostgreSQL 16, volume `db-data`) převede data jedním příkazem. Starý volume zůstane jako záloha:
+
+```bash
+sh scripts/upgrade-postgres.sh
+```
+
+Gitea 1.27 svou databázi při prvním startu 28.4 převede sama. Zálohu volume `gitea-data` udělej předem, třeba:
+
+```bash
+docker run --rm -v t474-py-dark-factory-lab_gitea-data:/data:ro -v "$PWD/backups:/b" alpine tar czf /b/gitea-data.tgz -C /data .
+```
+
 ## Jak běh funguje
 
 ```text
@@ -198,9 +212,9 @@ Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
 | --- | --- | --- |
 | `factory` | `factory-t474` | Django 5.2 LTS + Django Ninja: orchestrátor, dashboard, REST API (port 8080 na `127.0.0.1`) |
 | `worker` | `worker-t474` | Celery 5 worker – kroky běhů |
-| `db` | `db-t474` | PostgreSQL 16 |
-| `redis` | `redis-t474` | Redis 7.4, broker Celery a zámky běhů |
-| `gitea` | `gitea-t474` | Gitea 1.27, Git server s pull requesty (port 3000 na `127.0.0.1`) |
+| `db` | `db-t474` | PostgreSQL 18 (volume `db18-data`) |
+| `redis` | `redis-t474` | Redis 8, broker Celery a zámky běhů |
+| `gitea` | `gitea-t474` | Gitea 28.4, Git server s pull requesty (port 3000 na `127.0.0.1`) |
 | `gitea-init` | `gitea-init-t474` | jednorázová inicializace účtů, repozitáře, ochrany `main` a CI runneru |
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
 | `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |

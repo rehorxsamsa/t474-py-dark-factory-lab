@@ -28,7 +28,7 @@ RUN uv sync --frozen --no-install-project \
 
 COPY --chown=runner:runner . .
 
-USER runner
+USER 1000:1000
 
 EXPOSE 8000
 CMD ["uvicorn", "runner.app:create_default_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

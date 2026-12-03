@@ -21,7 +21,7 @@ RUN uv sync --frozen --no-install-project \
 
 COPY --chown=app:app . .
 
-USER app
+USER 1000:1000
 
 EXPOSE 5000
 CMD ["flask", "--app", "shop.app", "run", "--host", "0.0.0.0", "--port", "5000"]
