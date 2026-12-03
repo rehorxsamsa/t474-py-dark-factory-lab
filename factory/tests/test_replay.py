@@ -227,3 +227,22 @@ def test_demo_recordings_cover_all_five_demo_tickets() -> None:
     assert loop.scripted
     assert [c.outcome for c in loop.calls_of(R.REVIEWER)] == [O.CHANGES_REQUESTED, O.APPROVED]
     assert len(recordings["Zaokrouhlení ceny v CZK na haléře"].calls_of(R.PROGRAMMER)) == 2
+
+
+@pytest.mark.django_db
+def test_demo_replay_starts_all_five_demo_tickets() -> None:
+    from io import StringIO
+
+    from django.core.management import CommandError, call_command
+
+    from web.models import Run
+
+    call_command("seed_demo_tickets", stdout=StringIO())
+    out = StringIO()
+
+    # the test database never commits, so no worker picks the runs up: the wait times out
+    with pytest.raises(CommandError, match="časovém limitu"):
+        call_command("demo_replay", "--timeout=0", stdout=out)
+
+    assert Run.objects.filter(agent_runner="replay").count() == 5
+    assert "Běh #" in out.getvalue()
