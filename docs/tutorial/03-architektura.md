@@ -79,7 +79,88 @@ Překročení vždy znamená `escalated` s důvodem v `end_reason`, nikdy PR. Ch
 
 Každé volání agenta se uloží do `AgentCall`: systémový prompt a úkol, použité nástroje, průběh, strukturovaný výsledek, tokeny, cena a doba. V detailu běhu je to rozbalovací „Audit volání agenta“ (funkční požadavek 9).
 
+## Relační schéma databáze
+
+Stav továrny drží PostgreSQL 18 ve čtyřech tabulkách aplikace `web`. Modely jsou v `factory/web/models.py` a jen ukládají stav. Pravidla životního cyklu jsou v `core`.
+
+```mermaid
+erDiagram
+    web_ticket ||--o{ web_run : "ticket_id"
+    web_run ||--o{ web_step : "run_id"
+    web_step ||--o| web_agentcall : "step_id (unique)"
+    web_ticket {
+        bigint id PK
+        varchar title "název"
+        text description "popis"
+        text steps_to_reproduce
+        text expected_behavior
+        varchar status "new, triage, fixing … merged"
+        timestamptz created_at
+    }
+    web_run {
+        bigint id PK
+        bigint ticket_id FK
+        varchar state "stav automatu"
+        varchar agent_runner "fake, api, sdk, replay"
+        text spec "specifikace od Triage"
+        varchar test_file "reprodukční test"
+        text diff
+        text feedback "pro další pokus"
+        int failed_attempts
+        int review_rounds
+        int holdout_failures
+        bigint tokens
+        numeric cost_usd
+        int pr_number "NULL bez PR"
+        varchar pr_url
+        varchar pr_branch
+        text end_reason
+        timestamptz started_at
+        timestamptz finished_at "NULL za běhu"
+        varchar post_merge_ci "CI na main po merge"
+    }
+    web_step {
+        bigint id PK
+        bigint run_id FK
+        varchar role "role agenta"
+        varchar actor "kdo krok provedl"
+        int attempt
+        varchar state_before
+        varchar state_after
+        varchar outcome
+        text note
+        timestamptz started_at
+        timestamptz finished_at
+    }
+    web_agentcall {
+        bigint id PK
+        bigint step_id FK "UNIQUE"
+        varchar role
+        varchar model "kdo odpověděl"
+        text prompt
+        jsonb tools
+        text output
+        text summary
+        jsonb result
+        int input_tokens
+        int output_tokens
+        numeric cost_usd
+        int duration_ms
+    }
+```
+
+| Vazba | Kardinalita | Proč |
+| --- | --- | --- |
+| `web_ticket` → `web_run` | 1 : N | Jeden ticket může běžet víckrát: živě variantou A a B nebo jako replay. Každý běh má vlastní stav, cenu a PR. |
+| `web_run` → `web_step` | 1 : N | Krok je jeden přechod automatu: kdo ho udělal, pokus, stav před a po a výsledek. Z kroků je časová osa běhu i metriky (lead time, holdout na první pokus). |
+| `web_step` → `web_agentcall` | 1 : 0..1 | Audit volání agenta patří ke kroku, který udělal model. Kroky orchestrátoru (Integrátor, merge, eskalace) audit nemají. `UNIQUE (step_id)` zaručí nejvýš jeden audit na krok. |
+
+Mazání je kaskádové (`on_delete=CASCADE`): smazaný ticket vezme s sebou běhy, kroky i audit. Částky jsou `numeric(12, 6)`, ne `float`, aby se součty centů nezaokrouhlovaly. Seznam nástrojů a strukturovaný výsledek agenta jsou `jsonb`, protože mají proměnlivý tvar a vždy se čtou celé.
+
+Mimo schéma zůstávají standardní tabulky Djanga (`auth_user` a `django_session` pro volitelné přihlášení `FACTORY_AUTH`, `django_migrations`). Na tabulky továrny nemají cizí klíč. Krátkodobý stav (zámky běhů a slotů stagingu, příznak kill switch, fronta Celery) je v Redisu, ne v databázi.
+
 ## Vyzkoušej si
 
 1. Přečti `factory/tests/test_orchestrator.py` a najdi test, který ověřuje eskalaci po třech vráceních od Recenzenta.
 2. Přidej do `FakeAgentRunner` scénář, kdy Programátor změní test, a ověř, že orchestrátor patch vrátí.
+3. V Adminer (`http://localhost:8081`) spoj `web_run`, `web_step` a `web_agentcall` a sečti `cost_usd` volání po rolích. Shoduje se součet s `web_run.cost_usd`?
