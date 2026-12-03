@@ -41,6 +41,7 @@ class Run(models.Model):
             ("fake", "fake – bez modelu"),
             ("api", "A – Messages API"),
             ("sdk", "B – Agent SDK"),
+            ("replay", "záznam – bez modelu"),
         ],
         default="fake",
     )

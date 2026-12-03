@@ -78,6 +78,7 @@ CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 
 # --- Factory ---
 # Agent runner: fake (scripted, no model) | api (variant A, M3) | sdk (variant B, M4)
+# | replay (answers from a recording, M7)
 AGENT_RUNNER = env_str("AGENT_RUNNER", "fake")
 # Git hosting: fake (in memory) | gitea (M5)
 GIT_HOSTING = env_str("GIT_HOSTING", "fake")
@@ -103,6 +104,11 @@ PROMPTS_DIR = env_str("PROMPTS_DIR", "/prompts")
 
 # --- Variant B: Claude Agent SDK in agent-runner (AGENT_RUNNER=sdk) ---
 AGENT_RUNNER_URL = env_str("AGENT_RUNNER_URL", "http://agent-runner:8000")
+
+# --- Replay: agents answer from recordings in RECORDINGS_DIR (AGENT_RUNNER=replay) ---
+RECORDINGS_DIR = env_str("RECORDINGS_DIR", str(BASE_DIR / "recordings"))
+# pause after each recorded agent call, so that people can follow the demo
+REPLAY_STEP_SECONDS = float(env_decimal("REPLAY_STEP_SECONDS", Decimal("2")))
 
 # --- Validator: hidden holdout scenarios against staging (variants A and B) ---
 HOLDOUT_DIR = env_str("HOLDOUT_DIR", "/holdout")

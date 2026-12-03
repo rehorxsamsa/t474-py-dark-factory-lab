@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from django.db import transaction
 
-from core.agents import TicketData
+from core.agents import AgentRole, TicketData
 from core.git_hosting import PullRequest
 from core.run_machine import RunState
 from core.runs import RunNotFoundError, RunSnapshot, StepRecord
@@ -92,6 +92,10 @@ class DjangoRunRepository:
             latest = Run.objects.filter(ticket_id=run.ticket_id).order_by("-id").first()
             if latest is not None and latest.pk == run.id:
                 Ticket.objects.filter(pk=run.ticket_id).update(status=run.state.value)
+
+    def agent_calls_of(self, run_id: int, role: AgentRole) -> int:
+        """How many times `role` was already called in the run (the replay cursor)."""
+        return AgentCall.objects.filter(step__run_id=run_id, role=role.value).count()
 
     def add_step(self, run_id: int, step: StepRecord) -> None:
         with transaction.atomic():

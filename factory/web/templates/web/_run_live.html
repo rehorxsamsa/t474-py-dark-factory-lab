@@ -3,6 +3,14 @@
 <h1 class="h3">Běh #{{ run.pk }} {% include "web/_state.html" with state=run.state %}</h1>
 <p class="text-body-secondary">Ticket #{{ run.ticket.pk }}: {{ run.ticket.title }} · varianta {{ run.get_agent_runner_display }}</p>
 
+{% if recording %}
+<div class="alert alert-info">
+    <strong>Replay ze záznamu, bez modelu ($0).</strong> Odpovědi agentů pochází z {{ recording.source }}.
+    {% if recording.scripted %}<span class="badge text-bg-warning">scénovaný záznam</span> Průběh byl napsán ručně pro demo, aby šla ukázat smyčka, která v živém běhu nenastala.{% endif %}
+    Sandbox, testy, skryté scénáře na stagingu i pull request ale běží naostro.
+</div>
+{% endif %}
+
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 
 <div class="row g-3 mb-4">

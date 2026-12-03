@@ -27,6 +27,7 @@ from core.runs import SystemClock
 from core.workspace import FakeWorkspace, Workspace
 from runners.api_runner import AnthropicSender, ApiAgentRunner, Effort
 from runners.gitea import GiteaHosting
+from runners.replay import RecordedAgentRunner, Recording, load_recordings
 from runners.sandbox_client import SandboxClient
 from runners.sdk_runner import AgentSdkRunner
 from runners.tools import ToolExecutor
@@ -42,8 +43,9 @@ STAGING_LOCK_SECONDS = 900  # one validation: ~25 scenarios × 2 builds × a fre
 # Roles with a real LLM agent in variants A and B (the Validator is deterministic code).
 API_ROLES = (AgentRole.TRIAGE, AgentRole.REPRODUCER, AgentRole.PROGRAMMER, AgentRole.REVIEWER)
 
-# Variants that can run right now (fake = scripted, api = variant A, sdk = variant B).
-AVAILABLE_RUNNERS = ("fake", "api", "sdk")
+# Variants that can run right now (fake = scripted, api = variant A, sdk = variant B,
+# replay = recorded answers of real or scripted runs, for the demo).
+AVAILABLE_RUNNERS = ("fake", "api", "sdk", "replay")
 
 
 def _unknown(setting: str, value: str) -> ImproperlyConfigured:
@@ -84,9 +86,15 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
     """The agent runner and the workspace it works in always come as a pair."""
     if name == "fake":
         return FakeAgentRunner(), FakeWorkspace()
-    if name in ("api", "sdk"):
+    if name in ("api", "sdk", "replay"):
         sandbox = build_sandbox_client()
-        real: AgentRunner = build_api_runner(sandbox) if name == "api" else build_sdk_runner()
+        real: AgentRunner
+        if name == "api":
+            real = build_api_runner(sandbox)
+        elif name == "sdk":
+            real = build_sdk_runner()
+        else:
+            real = build_replay_runner(sandbox)
         # Stand-ins for roles without a real agent yet must not add made-up usage to real runs.
         stand_in = FakeAgentRunner(usage=Usage())
         roles: dict[AgentRole, AgentRunner] = {role: real for role in API_ROLES}
@@ -94,6 +102,20 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
         runner = CompositeRunner(roles, default=stand_in)
         return runner, sandbox
     raise _unknown("AGENT_RUNNER", name)
+
+
+def build_replay_runner(tools: ToolExecutor) -> RecordedAgentRunner:
+    return RecordedAgentRunner(
+        load_recordings(Path(settings.RECORDINGS_DIR)),
+        tools,
+        DjangoRunRepository().agent_calls_of,
+        pause_seconds=settings.REPLAY_STEP_SECONDS,
+    )
+
+
+def recording_for(ticket_title: str) -> Recording | None:
+    """The recording a replay of this ticket would use (shown in the run detail)."""
+    return load_recordings(Path(settings.RECORDINGS_DIR)).get(ticket_title)
 
 
 def build_validator(builds: Builds) -> HoldoutValidator:

@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from core.git_hosting import CiStatus, GitHostingError, PullRequest
 from core.run_machine import InvalidTransitionError, RunState
 from web import services
-from web.container import AVAILABLE_RUNNERS, build_git_hosting
+from web.container import AVAILABLE_RUNNERS, build_git_hosting, recording_for
 from web.forms import TicketForm
 from web.models import AgentCall, Run, Ticket
 
@@ -61,6 +61,7 @@ def run_detail(request: HttpRequest, run_id: int, error: str = "") -> HttpRespon
         "error": error,
         "runner_choices": runner_choices(),
         "ci_status": ci_status,
+        "recording": recording_for(run.ticket.title) if run.agent_runner == "replay" else None,
         # keep refreshing while agents work and while CI of the open PR still runs
         "live": RunState(run.state).needs_agent or ci_status == CiStatus.PENDING.value,
     }
