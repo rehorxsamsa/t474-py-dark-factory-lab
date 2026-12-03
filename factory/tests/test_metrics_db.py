@@ -8,8 +8,8 @@ from core.git_hosting import CiStatus
 from core.run_machine import RunState
 from tests.test_runs_api import run_to_pull_request
 from web import services
-from web.metrics import collect_facts
-from web.models import Run
+from web.metrics import collect_facts, role_model_usage
+from web.models import AgentCall, Run
 
 pytestmark = pytest.mark.django_db
 
@@ -98,3 +98,22 @@ def test_metrics_page_without_measured_runs(client: Client) -> None:
 
     assert "zatím neproběhl žádný běh" in page
     assert 'id="chart-outcomes"' not in page
+
+
+def test_role_model_usage_groups_calls_by_role_and_model(client: Client) -> None:
+    run = measured_run_to_pull_request("api")
+    AgentCall.objects.filter(step__run=run, role="triage").update(
+        model="claude-haiku-5-5", cost_usd="0.002"
+    )
+    AgentCall.objects.filter(step__run=run).exclude(role="triage").update(model="claude-opus-5-5")
+
+    usage = role_model_usage()
+    body = client.get("/api/metrics?period=all").json()
+    page = client.get("/metrics").content.decode()
+
+    triage = next(u for u in usage if u.role == "triage")
+    assert (triage.variant, triage.model, triage.calls) == ("api", "claude-haiku-5-5", 1)
+    assert [u.role for u in usage][:2] == ["triage", "reproducer"]  # pipeline order
+    assert "validator" not in {u.role for u in usage}  # deterministic code, not a model
+    assert body["role_models"][0]["model"] == "claude-haiku-5-5"
+    assert "Podle role a modelu" in page and "claude-haiku-5-5" in page

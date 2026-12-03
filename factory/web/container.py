@@ -74,22 +74,37 @@ def build_sandbox_client() -> SandboxClient:
     return SandboxClient(http)
 
 
-def build_api_runner(tools: ToolExecutor) -> ApiAgentRunner:
+def role_model(role: AgentRole) -> str:
+    """ANTHROPIC_MODEL_<ROLE>, or the common ANTHROPIC_MODEL."""
+    return str(settings.ROLE_MODELS.get(role.value) or settings.ANTHROPIC_MODEL)
+
+
+def role_effort(role: AgentRole) -> Effort:
+    """ANTHROPIC_EFFORT_<ROLE>, or the common ANTHROPIC_EFFORT."""
+    return _effort(str(settings.ROLE_EFFORTS.get(role.value) or settings.ANTHROPIC_EFFORT))
+
+
+def build_api_runners(tools: ToolExecutor) -> dict[AgentRole, AgentRunner]:
+    """Variant A: one runner per role, so each role can use its own model and effort."""
     if not settings.ANTHROPIC_API_KEY:
         raise ImproperlyConfigured("AGENT_RUNNER=api potřebuje ANTHROPIC_API_KEY v .env.")
-    sender = AnthropicSender(
-        anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY),
-        model=settings.ANTHROPIC_MODEL,
-        effort=_effort(settings.ANTHROPIC_EFFORT),
-        fallbacks=settings.ANTHROPIC_FALLBACKS,
-    )
-    return ApiAgentRunner(
-        sender,
-        tools,
-        prompts_dir=Path(settings.PROMPTS_DIR),
-        model=settings.ANTHROPIC_MODEL,
-        max_turns=settings.AGENT_MAX_TURNS,
-    )
+    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+    runners: dict[AgentRole, AgentRunner] = {}
+    for role in API_ROLES:
+        sender = AnthropicSender(
+            client,
+            model=role_model(role),
+            effort=role_effort(role),
+            fallbacks=settings.ANTHROPIC_FALLBACKS,
+        )
+        runners[role] = ApiAgentRunner(
+            sender,
+            tools,
+            prompts_dir=Path(settings.PROMPTS_DIR),
+            model=role_model(role),
+            max_turns=settings.AGENT_MAX_TURNS,
+        )
+    return runners
 
 
 def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
@@ -98,16 +113,16 @@ def build_agents(name: str) -> tuple[AgentRunner, Workspace]:
         return FakeAgentRunner(), FakeWorkspace()
     if name in ("api", "sdk", "replay"):
         sandbox = build_sandbox_client()
-        real: AgentRunner
+        roles: dict[AgentRole, AgentRunner]
         if name == "api":
-            real = build_api_runner(sandbox)
+            roles = build_api_runners(sandbox)
         elif name == "sdk":
-            real = build_sdk_runner()
+            roles = build_sdk_runners()
         else:
-            real = build_replay_runner(sandbox)
+            replay = build_replay_runner(sandbox)
+            roles = {role: replay for role in API_ROLES}
         # Stand-ins for roles without a real agent yet must not add made-up usage to real runs.
         stand_in = FakeAgentRunner(usage=Usage())
-        roles: dict[AgentRole, AgentRunner] = {role: real for role in API_ROLES}
         roles[AgentRole.VALIDATOR] = build_validator(sandbox)
         runner = CompositeRunner(roles, default=stand_in)
         return runner, sandbox
@@ -167,17 +182,20 @@ def staging_slot() -> Iterator[StagingSlot]:
             locks[slot].release()
 
 
-def build_sdk_runner() -> AgentSdkRunner:
+def build_sdk_runners() -> dict[AgentRole, AgentRunner]:
     """Variant B: the SDK agent lives in agent-runner, which holds its own API key."""
     http = httpx.Client(base_url=settings.AGENT_RUNNER_URL, timeout=AGENT_RUNNER_TIMEOUT_SECONDS)
-    return AgentSdkRunner(
-        http,
-        prompts_dir=Path(settings.PROMPTS_DIR),
-        model=settings.ANTHROPIC_MODEL,
-        effort=_effort(settings.ANTHROPIC_EFFORT),
-        max_turns=settings.AGENT_MAX_TURNS,
-        max_budget_usd=settings.RUN_LIMITS.max_cost_usd,
-    )
+    return {
+        role: AgentSdkRunner(
+            http,
+            prompts_dir=Path(settings.PROMPTS_DIR),
+            model=role_model(role),
+            effort=role_effort(role),
+            max_turns=settings.AGENT_MAX_TURNS,
+            max_budget_usd=settings.RUN_LIMITS.max_cost_usd,
+        )
+        for role in API_ROLES
+    }
 
 
 def build_git_hosting(name: str) -> GitHosting:

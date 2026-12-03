@@ -85,6 +85,7 @@ class AgentResult(BaseModel):
     prompt: str = ""
     tools: tuple[str, ...] = ()
     output: str = ""
+    model: str = ""  # the model that answered (after a fallback it differs from the configured one)
 
 
 class AgentRunner(Protocol):

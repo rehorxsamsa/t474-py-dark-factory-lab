@@ -15,9 +15,11 @@ class Audit:
     prompt: str
     tools: tuple[str, ...]
     output: str
+    model: str = ""
 
     def fields(self) -> dict[str, Any]:
         return {
+            "model": self.model,
             "usage": self.usage,
             "duration_ms": self.duration_ms,
             "prompt": self.prompt,

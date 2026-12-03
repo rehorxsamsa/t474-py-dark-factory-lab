@@ -100,6 +100,14 @@ ROWS: tuple[tuple[str, str, Callable[[Metrics], str]], ...] = (
 )
 
 
+ROLE_LABELS = {
+    "triage": "Triage",
+    "reproducer": "Reproduktor",
+    "programmer": "Programátor",
+    "reviewer": "Recenzent",
+}
+
+
 def metrics_page(request: HttpRequest) -> HttpResponse:
     period = request.GET.get("period", DEFAULT_PERIOD)
     try:
@@ -118,6 +126,20 @@ def metrics_page(request: HttpRequest) -> HttpResponse:
         "rows": rows,
         "measured_runs": report.metrics[ALL].runs,
         "chart_data": chart_data(report),
+        "role_models": [
+            {
+                "variant": VARIANT_LABELS.get(u.variant, u.variant),
+                "role": ROLE_LABELS.get(u.role, u.role),
+                "model": u.model or "neuvedeno (před M7)",
+                "calls": u.calls,
+                "success": f"{100 * u.succeeded // u.calls} %" if u.calls else "–",
+                "tokens": f"{u.tokens:,}".replace(",", " "),
+                "avg_cost": f"${u.avg_cost_usd}",
+                "cost": f"${u.cost_usd.quantize(Decimal('0.001'))}",
+                "seconds": f"{u.avg_duration_ms / 1000:.0f} s",
+            }
+            for u in report.role_models
+        ],
     }
     return render(request, "web/metrics.html", context)
 

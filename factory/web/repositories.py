@@ -121,10 +121,11 @@ class DjangoRunRepository:
                     output=result.output,
                     summary=result.summary,
                     result=result.model_dump(
-                        mode="json", exclude={"prompt", "output", "tools", "usage"}
+                        mode="json", exclude={"prompt", "output", "tools", "usage", "model"}
                     ),
                     input_tokens=result.usage.input_tokens,
                     output_tokens=result.usage.output_tokens,
                     cost_usd=result.usage.cost_usd,
                     duration_ms=result.duration_ms,
+                    model=result.model,
                 )

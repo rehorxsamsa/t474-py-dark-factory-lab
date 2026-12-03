@@ -121,6 +121,7 @@ class ApiAgentRunner:
         used: list[str] = []
         tokens = TokenCounts(0, 0, 0, 0)
         cost = cost_usd(tokens, price_for(self._model, self._model))
+        answered = self._model
         started = self._clock()
 
         def finish(result: Callable[[Audit], AgentResult]) -> AgentResult:
@@ -137,6 +138,7 @@ class ApiAgentRunner:
                 prompt=f"{system}\n\n---\n\n{task}",
                 tools=tuple(dict.fromkeys(used)),
                 output="\n".join(log),
+                model=answered,
             )
             return result(audit)
 
@@ -153,6 +155,7 @@ class ApiAgentRunner:
             spent = _token_counts(response)
             tokens = tokens + spent
             cost += cost_usd(spent, price_for(response.model, self._model))
+            answered = response.model
 
             if response.stop_reason == "refusal":
                 category = response.stop_details.category if response.stop_details else None

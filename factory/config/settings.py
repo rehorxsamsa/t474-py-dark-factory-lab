@@ -117,6 +117,10 @@ RUN_LIMITS = RunLimits(
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 ANTHROPIC_MODEL = env_str("ANTHROPIC_MODEL", "claude-opus-5-5")
 ANTHROPIC_EFFORT = env_str("ANTHROPIC_EFFORT", "medium")
+# Per-role overrides, e.g. ANTHROPIC_MODEL_TRIAGE=claude-haiku-5-5 (empty = the defaults above).
+MODEL_ROLES = ("triage", "reproducer", "programmer", "reviewer")
+ROLE_MODELS = {role: env_str(f"ANTHROPIC_MODEL_{role.upper()}", "") for role in MODEL_ROLES}
+ROLE_EFFORTS = {role: env_str(f"ANTHROPIC_EFFORT_{role.upper()}", "") for role in MODEL_ROLES}
 ANTHROPIC_FALLBACKS = env_bool("ANTHROPIC_FALLBACKS", default=True)
 AGENT_MAX_TURNS = env_int("AGENT_MAX_TURNS", 30)
 SANDBOX_URL = env_str("SANDBOX_URL", "http://agent-sandbox:8000")

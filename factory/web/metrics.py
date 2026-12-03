@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 
 from core.agents import AgentOutcome, AgentRole
@@ -20,7 +21,7 @@ from core.metrics import (
     outcomes,
 )
 from core.run_machine import RunState
-from web.models import Run
+from web.models import AgentCall, Run
 
 _HOLDOUT_VERDICTS = (AgentOutcome.PASSED.value, AgentOutcome.SCENARIO_FAILED.value)
 
@@ -72,6 +73,70 @@ class MetricsReport:
     metrics: dict[str, Metrics]
     outcomes: dict[str, Counter[RunState]]
     daily: list[DailyPoint]
+    role_models: list["RoleModelUsage"]
+
+
+@dataclass(frozen=True, slots=True)
+class RoleModelUsage:
+    """Agent calls of one role on one model (D105): what a cheaper model would save."""
+
+    variant: str
+    role: str
+    model: str
+    calls: int
+    succeeded: int
+    tokens: int
+    cost_usd: Decimal
+    avg_duration_ms: int
+
+    @property
+    def avg_cost_usd(self) -> Decimal:
+        return (
+            (self.cost_usd / self.calls).quantize(Decimal("0.0001")) if self.calls else Decimal(0)
+        )
+
+
+AGENT_ROLES = (
+    AgentRole.TRIAGE.value,
+    AgentRole.REPRODUCER.value,
+    AgentRole.PROGRAMMER.value,
+    AgentRole.REVIEWER.value,
+)
+
+
+def role_model_usage(since: datetime | None = None) -> list[RoleModelUsage]:
+    calls = AgentCall.objects.filter(
+        step__run__agent_runner__in=MEASURED_VARIANTS, role__in=AGENT_ROLES
+    )
+    if since is not None:
+        calls = calls.filter(step__run__started_at__gte=since)
+    rows = (
+        calls.values("step__run__agent_runner", "role", "model")
+        .annotate(
+            calls=Count("id"),
+            succeeded=Count("id", filter=~Q(step__outcome=AgentOutcome.FAILED.value)),
+            input_tokens=Sum("input_tokens"),
+            output_tokens=Sum("output_tokens"),
+            cost=Sum("cost_usd"),
+            duration=Avg("duration_ms"),
+        )
+        .order_by("step__run__agent_runner", "role", "model")
+    )
+    order = {role: n for n, role in enumerate(AGENT_ROLES)}
+    usage = [
+        RoleModelUsage(
+            variant=row["step__run__agent_runner"],
+            role=row["role"],
+            model=row["model"],
+            calls=row["calls"],
+            succeeded=row["succeeded"],
+            tokens=(row["input_tokens"] or 0) + (row["output_tokens"] or 0),
+            cost_usd=row["cost"] or Decimal(0),
+            avg_duration_ms=int(row["duration"] or 0),
+        )
+        for row in rows
+    ]
+    return sorted(usage, key=lambda u: (u.variant, order[u.role], u.model))
 
 
 def metrics_report(period: str = DEFAULT_PERIOD, now: datetime | None = None) -> MetricsReport:
@@ -85,4 +150,5 @@ def metrics_report(period: str = DEFAULT_PERIOD, now: datetime | None = None) ->
         metrics=by_variant(facts),
         outcomes=outcomes(facts),
         daily=daily(facts),
+        role_models=role_model_usage(since),
     )

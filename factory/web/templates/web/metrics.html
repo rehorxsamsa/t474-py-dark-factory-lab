@@ -65,6 +65,25 @@
 </table>
 </div>
 
+<h2 class="h5 mt-4">Podle role a modelu</h2>
+<p class="small text-body-secondary">Kolik stojí jedno volání každé role na daném modelu. Model a effort role nastavíš v <code>.env</code> (<code>ANTHROPIC_MODEL_TRIAGE</code>, <code>ANTHROPIC_EFFORT_REVIEWER</code> …). Levnější model se vyplatí jen tehdy, když úspěšnost a autonomní úspěšnost výše zůstanou stejné.</p>
+{% if role_models %}
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+    <thead>
+    <tr><th>Varianta</th><th>Role</th><th>Model</th><th class="text-end">Volání</th><th class="text-end">Úspěšná</th><th class="text-end">Tokeny</th><th class="text-end">Průměr za volání</th><th class="text-end">Celkem</th><th class="text-end">Průměrná doba</th></tr>
+    </thead>
+    <tbody>
+    {% for u in role_models %}
+    <tr><td>{{ u.variant }}</td><td>{{ u.role }}</td><td><code>{{ u.model }}</code></td><td class="text-end">{{ u.calls }}</td><td class="text-end">{{ u.success }}</td><td class="text-end text-nowrap">{{ u.tokens }}</td><td class="text-end">{{ u.avg_cost }}</td><td class="text-end">{{ u.cost }}</td><td class="text-end">{{ u.seconds }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-body-secondary">Zatím žádná volání se skutečným modelem.</p>
+{% endif %}
+
 {{ chart_data|json_script:"chart-data" }}
 <style>
     .chart-box { position: relative; height: 260px; }

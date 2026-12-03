@@ -76,6 +76,7 @@ class AgentSdkRunner:
             prompt=prompt,
             tools=_tools_used(str(body.get("transcript", ""))),
             output=str(body.get("transcript", "")),
+            model=self._model,
         )
         if body.get("api_error_status") in (401, 403):
             raise AgentConfigurationError(

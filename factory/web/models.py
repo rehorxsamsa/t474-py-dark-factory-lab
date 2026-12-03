@@ -111,6 +111,7 @@ class AgentCall(models.Model):
     output_tokens = models.PositiveIntegerField("výstupní tokeny", default=0)
     cost_usd = models.DecimalField("cena (USD)", max_digits=12, decimal_places=6, default=0)
     duration_ms = models.PositiveIntegerField("doba (ms)", default=0)
+    model = models.CharField("model", max_length=100, blank=True)
 
     class Meta:
         verbose_name = "volání agenta"

@@ -220,11 +220,24 @@ class DailyPointOut(BaseModel):
     cost_usd: float
 
 
+class RoleModelOut(BaseModel):
+    variant: str
+    role: str
+    model: str
+    calls: int
+    succeeded: int
+    tokens: int
+    cost_usd: float
+    avg_cost_usd: float
+    avg_duration_ms: int
+
+
 class MetricsOut(BaseModel):
     period: str
     variants: dict[str, VariantMetricsOut]
     outcomes: dict[str, dict[str, int]]
     daily: list[DailyPointOut]
+    role_models: list[RoleModelOut]
 
 
 def _float(value: Decimal | None) -> float | None:
@@ -270,5 +283,19 @@ def metrics_out(report: MetricsReport) -> MetricsOut:
                 cost_usd=float(p.cost_usd),
             )
             for p in report.daily
+        ],
+        role_models=[
+            RoleModelOut(
+                variant=u.variant,
+                role=u.role,
+                model=u.model,
+                calls=u.calls,
+                succeeded=u.succeeded,
+                tokens=u.tokens,
+                cost_usd=float(u.cost_usd),
+                avg_cost_usd=float(u.avg_cost_usd),
+                avg_duration_ms=u.avg_duration_ms,
+            )
+            for u in report.role_models
         ],
     )

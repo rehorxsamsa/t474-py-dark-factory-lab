@@ -247,6 +247,7 @@ def test_fallback_model_is_priced_by_its_own_rate() -> None:
     result = runner.run(AgentRole.TRIAGE, CTX)
 
     assert result.usage.cost_usd == Decimal("0.0005") + Decimal("0.0005")
+    assert result.model == "claude-opus-4-8"  # the audit shows who really answered
 
 
 def test_unknown_model_falls_back_to_default_price() -> None:

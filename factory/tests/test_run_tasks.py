@@ -166,3 +166,28 @@ def test_missing_or_empty_bot_token_is_a_clear_error(tmp_path: Path, content: st
 
     with pytest.raises(ImproperlyConfigured, match="robota Gitea"):
         bot_token(token_file)
+
+
+def test_each_role_can_have_its_own_model_and_effort(settings: Settings) -> None:
+    from core.agents import AgentRole
+    from web.container import role_effort, role_model
+
+    settings.ANTHROPIC_MODEL = "claude-opus-5-5"
+    settings.ANTHROPIC_EFFORT = "medium"
+    settings.ROLE_MODELS = {"triage": "claude-haiku-5-5", "reviewer": ""}
+    settings.ROLE_EFFORTS = {"programmer": "high"}
+
+    assert role_model(AgentRole.TRIAGE) == "claude-haiku-5-5"
+    assert role_model(AgentRole.REVIEWER) == "claude-opus-5-5"
+    assert role_effort(AgentRole.PROGRAMMER) == "high"
+    assert role_effort(AgentRole.TRIAGE) == "medium"
+
+
+def test_unknown_role_effort_is_a_configuration_error(settings: Settings) -> None:
+    from core.agents import AgentRole
+    from web.container import role_effort
+
+    settings.ROLE_EFFORTS = {"reviewer": "turbo"}
+
+    with pytest.raises(ImproperlyConfigured, match="ANTHROPIC_EFFORT"):
+        role_effort(AgentRole.REVIEWER)
