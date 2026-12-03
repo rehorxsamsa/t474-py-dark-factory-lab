@@ -119,6 +119,8 @@ def test_ci_status(gitea: FakeGitea, state: str, expected: CiStatus) -> None:
 
     assert hosting(gitea).ci_status(PullRequest(7, "u", "factory/run-5")) is expected
     assert gitea.requests[-1].url.raw_path.endswith(b"/commits/factory%2Frun-5/status")
+    assert hosting(gitea).branch_ci_status("main") is expected
+    assert gitea.requests[-1].url.raw_path.endswith(b"/commits/main/status")
 
 
 def test_merge_and_merge_failure(gitea: FakeGitea) -> None:

@@ -2,6 +2,7 @@
 
 from django.db import models
 
+from core.git_hosting import CiStatus
 from core.run_machine import RunState
 from core.tickets import TicketStatus
 
@@ -58,6 +59,12 @@ class Run(models.Model):
     end_reason = models.TextField("důvod ukončení", blank=True)
     started_at = models.DateTimeField("začátek")
     finished_at = models.DateTimeField("konec", null=True, blank=True)
+    post_merge_ci = models.CharField(
+        "CI na main po merge",
+        max_length=10,
+        blank=True,
+        choices=[(s.value, s.value) for s in CiStatus],
+    )
 
     class Meta:
         ordering = ("-started_at", "-id")

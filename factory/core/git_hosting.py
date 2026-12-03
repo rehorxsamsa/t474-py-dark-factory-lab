@@ -40,6 +40,10 @@ class GitHosting(Protocol):
 
     def ci_status(self, pr: PullRequest) -> CiStatus: ...
 
+    def branch_ci_status(self, branch: str) -> CiStatus:
+        """CI of the latest commit of `branch` (e.g. `main` after a merge)."""
+        ...
+
     def merge(self, pr: PullRequest) -> None: ...
 
 
@@ -75,6 +79,9 @@ class FakeGitHosting:
         return pr
 
     def ci_status(self, pr: PullRequest) -> CiStatus:
+        return self._ci
+
+    def branch_ci_status(self, branch: str) -> CiStatus:
         return self._ci
 
     def merge(self, pr: PullRequest) -> None:

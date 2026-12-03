@@ -57,7 +57,10 @@ class GiteaHosting:
         )
 
     def ci_status(self, pr: PullRequest) -> CiStatus:
-        ref = quote(pr.branch, safe="")
+        return self.branch_ci_status(pr.branch)
+
+    def branch_ci_status(self, branch: str) -> CiStatus:
+        ref = quote(branch, safe="")
         state = str(self._call("GET", f"/repos/{self._repo}/commits/{ref}/status").get("state"))
         if state == "success":
             return CiStatus.SUCCESS

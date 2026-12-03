@@ -5,17 +5,21 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.db import transaction
 
+from core.git_hosting import CiStatus
 from core.run_machine import RunState
 from core.runs import RunSnapshot
 from tasks import runs as tasks_runs
 from tasks.runs import dispatch_run
 from web.container import (
     AVAILABLE_RUNNERS,
+    build_git_hosting,
     build_orchestrator,
     build_stop_switch,
     orchestrator_for_run,
 )
 from web.models import Run, Ticket
+
+MAIN_BRANCH = "main"
 
 
 class ActiveRunError(Exception):
@@ -64,7 +68,21 @@ def replay_ticket(ticket: Ticket, agent_runner: str | None = None) -> RunSnapsho
 
 def approve_merge(run_id: int) -> RunSnapshot:
     """Human gate – raises `InvalidTransitionError` unless the run is in `pr_open`."""
-    return orchestrator_for_run(run_id).approve_merge(run_id)
+    run = orchestrator_for_run(run_id).approve_merge(run_id)
+    tasks_runs.dispatch_post_merge_ci(run_id)
+    return run
+
+
+def record_post_merge_ci(run_id: int) -> CiStatus:
+    """Store the CI state of `main` after the run's merge (the regression metric)."""
+    run = Run.objects.get(pk=run_id)
+    if run.state != RunState.MERGED.value or not run.pr_url:
+        return CiStatus.SUCCESS  # nothing was merged: nothing to wait for
+    hosting = "fake" if run.pr_url.startswith("fake://") else "gitea"
+    status = build_git_hosting(hosting).branch_ci_status(MAIN_BRANCH)
+    if status is not CiStatus.PENDING:
+        Run.objects.filter(pk=run_id).update(post_merge_ci=status.value)
+    return status
 
 
 def _start(ticket: Ticket, agent_runner: str) -> RunSnapshot:
