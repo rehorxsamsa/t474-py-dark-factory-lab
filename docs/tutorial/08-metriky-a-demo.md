@@ -22,6 +22,8 @@ Pár rozhodnutí, která zadání neřeší (podrobně v `docs/decisions.md`):
 - **Regrese** se měří tak, že po merge Celery úloha počká na CI branche `main` a výsledek uloží k běhu.
 - Do metrik se počítají **jen běhy se skutečným modelem**. Falešné běhy a replay by zkreslily cenu i úspěšnost.
 
+Pod tabulkou je přehled **podle role a modelu**: kolik volání každá role měla, jak často uspěla a kolik stojí jedno volání. Model a effort jde nastavit pro každou roli zvlášť (`ANTHROPIC_MODEL_TRIAGE`, `ANTHROPIC_EFFORT_REVIEWER` …, D106). Tak se dá změřit, jestli čtecím rolím stačí levnější model. Levnější model se vyplatí, jen když autonomní úspěšnost zůstane stejná.
+
 Grafy jsou v Chart.js a každá varianta má ve všech grafech stejnou barvu (A modrá, B oranžová). Seznam běhů i detail běhu se obnovují přes **HTMX polling** každé 3 s, dokud na běhu továrna pracuje.
 
 ## Replay: demo bez modelu
@@ -51,7 +53,7 @@ Audit neukládá mezistavy souborů, jen výsledný diff běhu. Příkaz si prot
 sh scripts/demo.sh
 ```
 
-Přehraje všech pět demo ticketů (asi 6 minut, $0) a vypíše výsledek:
+Přehraje všech pět demo ticketů (asi 4 minuty, $0, validace běží souběžně na slotech stagingu) a vypíše výsledek:
 
 | Ticket | Co se stane | Co to ukazuje |
 | --- | --- | --- |

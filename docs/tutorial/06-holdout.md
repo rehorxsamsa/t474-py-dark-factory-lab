@@ -24,7 +24,7 @@ Adresář `holdout/` je připojený jen do `factory` a `worker`. Do sandboxu ani
 Validátor (`factory/runners/validator.py`) nepotřebuje LLM, a proto je opakovatelný a nic nestojí:
 
 1. Sandbox vyexportuje **původní** a **opravený** build.
-2. Pro každý scénář dostane staging čerstvý deploy (legacy e-shop má globální stav), spustí kroky a porovná odpovědi.
+2. Validátor si přes zámek v Redisu vezme volný **slot stagingu** (výchozí 3, `STAGING_SLOTS`, D105), takže více běhů se validuje současně. Pro každý scénář dostane slot čerstvý deploy (legacy e-shop má globální stav), spustí kroky a porovná odpovědi.
 3. Pravidlo v `factory/core/holdout.py` rozhodne:
    - žádný scénář, který dřív procházel, nesmí selhat (**regrese**),
    - každá skupina, kterou oprava zlepšila, musí projít **celá** (žádná poloviční oprava).
@@ -53,9 +53,11 @@ Unit test byl správný, jen nestačil. Tohle je přesně ta třída chyb, ktero
 
 ## Mezera, o které víme
 
-Oprava, která nezlepší **žádnou** skupinu, holdoutem projde, protože nic nerozbila. Je to záměr: chyba 7 (doprava přesně za 1000 Kč) žádný scénář nemá (D60) a její správná oprava nesmí neprojít. Proti „opravě, která nic neopraví“ stojí červený reprodukční test a Recenzent.
+Oprava, která nezlepší **žádnou** skupinu, holdoutem projde, protože nic nerozbila. Je to záměr: chyba 7 (doprava přesně za 1000 Kč) žádný scénář nemá (D60) a její správná oprava nesmí neprojít. S cenami v katalogu se hranice 1000 Kč přes HTTP nedá trefit a katalog e-shopu továrna měnit nesmí. Proti „opravě, která nic neopraví“ stojí červený reprodukční test a Recenzent.
+
+Aby to člověk u lidské brány věděl, Validátor takovou opravu **označí** (D107). Popis PR i časová osa běhu nesou varování „⚠ Opravu neověřil žádný skrytý scénář“. Naostro se to týkalo jen chyby 7 (běh #31).
 
 ## Vyzkoušej si
 
 1. Napiš scénář pro chybu 4 (hledání `myš` má najít i „Myš“) do `holdout/chyby.yaml` a ověř, že na původním e-shopu selže.
-2. Rozmysli si, jak by se dala mezera výše uzavřít, a co by to znamenalo pro chybu 7.
+2. Rozmysli si, jak by se dala mezera výše uzavřít úplně, a co by to znamenalo pro chybu 7. (Nápověda: šel by scénář přes funkci `shipping` mimo HTTP?)

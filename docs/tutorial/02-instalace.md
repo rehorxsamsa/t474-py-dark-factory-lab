@@ -36,7 +36,7 @@ Továrnu tvoří 13 kontejnerů:
 | --- | --- |
 | `factory` | Django: orchestrátor, dashboard, REST API |
 | `worker` | Celery worker, jeden krok běhu = jedna úloha |
-| `db`, `redis` | PostgreSQL 16, Redis 7 (broker Celery a zámky) |
+| `db`, `redis` | PostgreSQL 18, Redis 8 (broker Celery a zámky) |
 | `gitea`, `gitea-init`, `ci` | Git server, jeho inicializace a CI runner |
 | `agent-sandbox` | pracovní kopie repa a nástroje agentů (varianta A, pro variantu B spouští testy) |
 | `agent-runner` | agent nad Claude Agent SDK (varianta B) |

@@ -79,7 +79,7 @@ Ticket → Triage → Reproduktor → Programátor ⇄ Recenzent → Validátor 
 ## Demo bez API klíče (replay)
 
 ```bash
-sh scripts/demo.sh          # přehraje 5 demo ticketů ze záznamu, ~6 minut, $0
+sh scripts/demo.sh          # přehraje 5 demo ticketů ze záznamu, ~4 minuty, $0
 ```
 
 - Agenti odpovídají ze záznamu v `factory/recordings/`, model se nevolá.
@@ -106,7 +106,7 @@ ANTHROPIC_API_KEY=sk-ant-…   # jen v .env, nikdy v repu
 AGENT_RUNNER=api             # varianta A; sdk = varianta B
 ```
 
-Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`ANTHROPIC_EFFORT`, `AGENT_MAX_TURNS`, `RUN_MAX_COST_USD` …) jsou v `.env.example`.
+Pak spusť `docker compose up -d`. Model je `claude-opus-5-5`, další volby (`ANTHROPIC_EFFORT`, `AGENT_MAX_TURNS`, `RUN_MAX_COST_USD` …) jsou v `.env.example`. Každá role může mít vlastní model a effort (`ANTHROPIC_MODEL_TRIAGE`, `ANTHROPIC_EFFORT_REVIEWER` …). Stránka Metriky pak ukáže cenu a úspěšnost podle role a modelu.
 
 **Varianta A** (`AGENT_RUNNER=api`):
 
@@ -228,7 +228,7 @@ Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
 | Služba | Kontejner | Účel |
 | --- | --- | --- |
 | `factory` | `factory-t474` | Django 5.2 LTS + Django Ninja pod Gunicornem (WhiteNoise, knihovny dashboardu v repu, bez CDN): orchestrátor, dashboard, REST API (port 8080 na `127.0.0.1`) |
-| `worker` | `worker-t474` | Celery 5 worker – kroky běhů |
+| `worker` | `worker-t474` | Celery 5 worker – kroky běhů (souběh 4, `WORKER_CONCURRENCY`) |
 | `db` | `db-t474` | PostgreSQL 18 (volume `db18-data`) |
 | `redis` | `redis-t474` | Redis 8, broker Celery a zámky běhů |
 | `gitea` | `gitea-t474` | Gitea 28.4, Git server s pull requesty (port 3000 na `127.0.0.1`) |
@@ -236,7 +236,7 @@ Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
 | `target-shop` | `target-shop-t474` | cílový legacy Flask e-shop s 10 vloženými chybami (seznam v [`docs/target-bugs.md`](docs/target-bugs.md)) |
 | `agent-sandbox` | `agent-sandbox-t474` | pracovní kopie repa a nástroje agentů s allowlistem (bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | varianta B: agent nad Claude Agent SDK za interním `POST /run` |
-| `staging` | `staging-t474` | build e-shopu pod Gunicornem pro skryté scénáře Validátoru |
+| `staging` | `staging-t474` | build e-shopu pod Gunicornem pro skryté scénáře Validátoru, 3 sloty pro souběžné validace (`STAGING_SLOTS`) |
 | `egress` | `egress-t474` | CONNECT proxy s allowlistem, jediná cesta ven |
 | `ci` | `ci-t474` | Gitea Actions runner (host režim, bez Docker socketu) |
 | `adminer` | `adminer-t474` | správa databáze (port 8081 na `127.0.0.1`) |

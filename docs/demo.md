@@ -43,7 +43,7 @@ sh scripts/check-guardrails.sh       # 66 kontrol izolace, má skončit „Guard
 
 ## Ověřené výsledky (3. 12. 2026)
 
-**Replay všech pěti ticketů** (`sh scripts/demo.sh`): 371 s celkem a $0. Běhy se řadí za sebe na jednom stagingu.
+**Replay všech pěti ticketů** (`sh scripts/demo.sh`): 371 s celkem a $0, kdy se běhy řadily za sebe na jednom stagingu. Se třemi sloty stagingu (po auditu, běhy #37–#41) trvá demo **253 s** se stejnými výsledky.
 
 | Běh | Ticket | Výsledek | Doba |
 | --- | --- | --- | --- |

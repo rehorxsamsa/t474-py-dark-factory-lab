@@ -517,3 +517,36 @@ Výsledky a doporučení jsou v [`audit.md`](audit.md), rozhodnutí D97–D101.
 ### Zbývá
 
 Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený provoz, paralelní staging, levnější model pro čtecí role), rozšíření GitHub, video dema.
+
+## Provedení doporučení z auditu (2026-12-03)
+
+### Hotovo
+
+- **Infrastruktura:**
+  - PostgreSQL 18 s převodem dat (`scripts/upgrade-postgres.sh`, 34 běhů a metriky beze změny);
+  - Redis 8 a Gitea 28.4 (migrace dat i čistá inicializace ověřeny);
+  - `USER 1000:1000` ve všech Dockerfile.
+- **Dashboard bez CDN:** knihovny jsou v repu, WhiteNoise a Gunicorn. Healthcheck služby `factory`.
+- **Volitelné přihlášení:** `FACTORY_AUTH`, `FACTORY_API_TOKEN`.
+- **Souběžné validace:** 3 sloty stagingu. Demo trvá 253 s místo 371 s, výsledky jsou stejné (běhy #37–#41, PR #19–#21 se zelenou CI).
+- **Model a effort podle role:** audit ukládá model. Metriky mají tabulku podle role a modelu.
+- **Mezera holdoutu:** neověřená oprava je označená v PR a v časové ose.
+
+### Ověření
+
+| Kontrola | Výsledek |
+| --- | --- |
+| pytest | `factory` 290, `agent-sandbox` 38, `agent-runner` 36, `staging` 4, `egress` 7, `target-shop` 17 passed |
+| `mypy --strict`, `ruff` | čisté ve všech částech |
+| guardrails | v pořádku |
+| ostatní kontroly | hadolint bez DL3066, ShellCheck a markdownlint 0 nálezů |
+| přihlášení naostro | 302 na `/login`, API 401 bez tokenu, 200 s tokenem |
+| Playwright | dashboard bez externích zdrojů, 4 grafy |
+
+### Zbývá
+
+- Živé srovnání levnějšího modelu pro Triage a Recenzenta (spustí uživatel, odhad do $2).
+- Ruční test ochrany `main` tokenem robota na Gitea 28. Zablokoval ho bezpečnostní klasifikátor, ochrana je ověřená přes API správce.
+- Rozšíření GitHub a video dema.
+- Otevřené PR v Gitea (#2–#21) čekají na lidskou bránu, případně `sh gitea/reset-target-repo.sh`.
+- Volume `db-data` (PostgreSQL 16) a zálohy v `backups/` lze po kontrole smazat.

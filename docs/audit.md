@@ -31,7 +31,7 @@ Celá aplikace prošla kontrolou z pohledu kódu, závislostí, bezpečnosti, do
 | markdownlint-cli2 | všechny `*.md` kromě zadání a promptů | 0 nálezů |
 | `check-guardrails.sh` | běžící továrna | 66 kontrol v pořádku |
 | Playwright | `/`, `/metrics` | knihovny se SRI načtené, 4 grafy vykreslené, konzole bez chyb |
-| PHPStan, PHPUnit, ESLint, Node testy | – | nerelevantní: projekt nemá PHP ani vlastní JavaScript (Chart.js a htmx z CDN, inline skript grafů ověřen v prohlížeči) |
+| PHPStan, PHPUnit, ESLint, Node testy | – | nerelevantní: projekt nemá PHP ani vlastní JavaScript (Chart.js a htmx jsou hotové knihovny, inline skript grafů ověřen v prohlížeči) |
 
 ## Nálezy a opravy
 
@@ -73,7 +73,26 @@ API je bez přihlášení (lokální lab) a cookie CSRF Djanga se na Ninja API n
 - Prompty rolí jsou krátké a bez přežitků psaných pro starší modely (velká písmena, „krok za krokem“, vyhrožování).
 - Agent SDK ve variantě B: `permission_mode="dontAsk"`, zakázaný `Bash` a webové nástroje, `setting_sources=[]` a hook `PreToolUse`. Odpovídá doporučení nejmenších práv.
 
-## Doporučení (vědomě neprovedeno)
+## Doporučení a jejich provedení (2026-12-03, odpoledne)
+
+Doporučení z dopoledního auditu jsou provedená. Výjimkou jsou ta, která vylučuje zadání, a vědomé kompromisy:
+
+| Doporučení | Výsledek | Rozhodnutí |
+| --- | --- | --- |
+| Gitea 28.x | ✓ `gitea/gitea:28.4`, migrace dat i inicializace od nuly ověřeny, replay do PR se zelenou CI | D102 |
+| PostgreSQL 18, Redis 8 | ✓ `postgres:18` (volume `db18-data`), převod dat `scripts/upgrade-postgres.sh` (34 běhů, metriky beze změny), `redis:8` | D102 |
+| hadolint DL3066 (číselný `USER`) | ✓ `USER 1000:1000` ve všech Dockerfile | – |
+| Bez CDN | ✓ knihovny v `factory/web/static/vendor/`, WhiteNoise, Gunicorn místo `runserver` | D103 |
+| Přihlášení | ✓ volitelné `FACTORY_AUTH=1`: Django login a Bearer token pro API, výchozí vypnuto | D104 |
+| Paralelní validace | ✓ 3 sloty stagingu, Validátor si bere volný slot. Demo 253 s místo 371 s | D105 |
+| Levnější model pro čtecí role | ✓ připraveno: `ANTHROPIC_MODEL_<ROLE>`, `ANTHROPIC_EFFORT_<ROLE>`, Metriky podle role a modelu. Živé srovnání spustí uživatel | D106 |
+| Mezera holdoutu | ◐ uzavřít nejde bez změny katalogu e-shopu. Oprava bez ověření je teď označená v PR i v časové ose | D107 |
+| hadolint DL3008 (pinovat apt) | ✗ vědomě ne: pinování by při každé záplatě Debianu rozbilo build | – |
+| Python 3.14, Django 6.0 | ✗ zadání určuje Python 3.13. Django 5.2 je LTS s podporou do dubna 2028 | – |
+
+Ruční test ochrany `main` tokenem robota (push a merge robotem) na Gitea 28 neproběhl, protože ho zablokoval bezpečnostní klasifikátor Claude Code. Nastavení ochrany (push zakázán, povinná CI `ci / test*`) je ověřené přes API správce na upgradované i čerstvé instanci.
+
+## Původní doporučení (dopoledne)
 
 | Doporučení | Proč zatím ne |
 | --- | --- |

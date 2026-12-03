@@ -120,7 +120,7 @@ t474-py-dark-factory-lab/
 | `gitea-init` | `gitea-init-t474` | — (jednorázová inicializace) |
 | `agent-sandbox` | `agent-sandbox-t474` | — (jen interní síť, bez API klíče) |
 | `agent-runner` | `agent-runner-t474` | — (jen interní síť; Claude Agent SDK, má API klíč, nemá shell) |
-| `staging` | `staging-t474` | — (jen interní síť; e-shop na 8000, řízení deploye na 9000) |
+| `staging` | `staging-t474` | — (jen interní síť; sloty e-shopu na 8000–8002, řízení deploye na 9000) |
 | `egress` | `egress-t474` | — (CONNECT proxy na 3128; jediná cesta ven, allowlist `api.anthropic.com:443`) |
 | `ci` | `ci-t474` | — (Gitea Actions runner v host režimu, bez Docker socketu, jen interní síť) |
 | `adminer` | `adminer-t474` | 127.0.0.1:8081 |
@@ -134,3 +134,6 @@ Gitea: robot `factory-bot` (Integrátor, bez admin práv), chráněná `main` (m
 - Živé běhy s modelem (`AGENT_RUNNER=api|sdk`) stojí peníze: spouštěj je jen na výslovný pokyn uživatele s limitem (`RUN_MAX_COST_USD`). Pro demo a ladění orchestrátoru použij `replay` nebo `fake`.
 - `GIT_HOSTING=gitea` na zkoušku jen dočasným přepsáním prostředí (`GIT_HOSTING=gitea docker compose up -d factory worker`), uživatelův `.env` neměň.
 - Každá brána před PR (červený test, ochrana testů, zelená sada, lint jako v CI, holdout) je v kódu orchestrátoru, ne jen v promptu.
+- Volitelné přihlášení `FACTORY_AUTH=1` (Django login, API přes Bearer `FACTORY_API_TOKEN`). Výchozí je vypnuté, takže testy a dokumentace počítají s otevřeným lokálním labem.
+- Dashboard nenačítá nic z CDN: knihovny jsou ve `factory/web/static/vendor/` s hashem SRI, test `test_static.py` to hlídá.
+- Starší instalace (PostgreSQL 16, volume `db-data`) se převádí skriptem `scripts/upgrade-postgres.sh`. Zálohy patří do `backups/` (v `.gitignore`).

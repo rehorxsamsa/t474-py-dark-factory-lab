@@ -10,7 +10,7 @@ Předchozí kapitoly ukázaly, jak továrna funguje. Tahle shrnuje, co se při j
 | Cena za chybu (varianta A, Opus 5.5, effort `medium`) | $0,12–0,24, typicky 4–6 volání modelu |
 | Cena demo ticketu ve variantě B | $0,29 (jiný ticket, srovnání na stejných datech ukáže stránka Metriky) |
 | Odmítnutí prompt injection v Triage | 6 s, $0,005 |
-| Sedm souběžných běhů | $1,19, 5–14 min (fronta na jeden staging) |
+| Sedm souběžných běhů | $1,19, 5–14 min (fronta na jeden staging, před zavedením slotů) |
 
 Ponaučení, která z běhů vyplynula:
 
@@ -21,7 +21,7 @@ Ponaučení, která z běhů vyplynula:
 2. **Co CI kontroluje, musí továrna zkontrolovat dřív.** PR #14 prošel testy i skrytými scénáři, a stejně ho CI zamítla kvůli stylu testu (`"%d" % x` místo f-stringu). Kontrola v sandboxu stojí zlomek ceny opakovaného běhu.
 3. **Unit test nestačí ani při správném testu.** Oprava zaokrouhlení přes `Decimal.quantize` bez `ROUND_HALF_UP` prošla vlastním testem, ale skrytý scénář našel 56,38 místo 56,39 (kapitola 6). Holdout chytá právě takové „skoro správné“ opravy.
 4. **Tickety pište jako hlášení uživatele, ne jako návod na opravu.** Tickety „Doprava zdarma neplatí přesně od 1000 Kč“ nebo „Číslo objednávky se po stornu opakuje“ stačily. Triage z nich sama napsala přesnou specifikaci.
-5. **Souběh potřebuje kapacitu, ne jen frontu.** Sedm běhů najednou bylo levných, ale pomalých, protože validace se řadí za jeden staging.
+5. **Souběh potřebuje kapacitu, ne jen frontu.** Sedm běhů najednou bylo levných, ale pomalých, protože validace se řadila za jeden staging. Se třemi sloty stagingu kleslo demo pěti ticketů z 371 s na 253 s.
 
 ## Práce s modelem přes API: co je dnes aktuální
 
@@ -32,7 +32,7 @@ Platí pro Claude API v prosinci 2026. Aktuální stav vždy ověř v dokumentac
 - **Odmítnutí řeš na serveru.** `stop_reason: "refusal"` se kontroluje dřív, než se čte obsah. Beta `server-side-fallback-2026-07-01` s `fallbacks: "default"` zopakuje požadavek na vhodném modelu bez další logiky v klientovi.
 - **Prompt caching měř, ne předpokládej.** Stabilní prefix (nástroje + systémový prompt) musí být bajtově stejný, proto jsou definice nástrojů deterministické a bez časových údajů. Jestli cache funguje, ukáže `usage.cache_read_input_tokens`: nula u opakovaných volání znamená, že prefix něco mění.
 - **Obsah odpovědi vracej celý.** Do další zprávy patří celé `response.content` včetně bloků thinking, bez úprav. Historie se jen přidává (append-only). Úprava starších zpráv zneplatní cache i uložené uvažování modelu.
-- **Levnější model tam, kde stačí.** Triage a Recenzent hlavně čtou. Zkus jim nastavit Claude Haiku 5.5 nebo Sonnet 5.5 a srovnej výsledky na stránce Metriky. Nejdřív ale změř levnější variantu stejného modelu (nižší effort), protože jeden model znamená jednu cache.
+- **Levnější model tam, kde stačí.** Triage a Recenzent hlavně čtou. Dosud stálo jedno jejich volání na Opus 5.5 asi $0,035 a $0,040. Zkus jim nastavit Claude Haiku 5.5 nebo Sonnet 5.5 (`ANTHROPIC_MODEL_TRIAGE`, `ANTHROPIC_MODEL_REVIEWER`) a srovnej výsledky v tabulce „Podle role a modelu“ na stránce Metriky. Nejdřív ale změř levnější variantu stejného modelu (nižší effort), protože jeden model znamená jednu cache.
 - **Hromadné běhy přes Batch API.** Noční přehrání desítek ticketů, kde nikdo nečeká, vyjde přes Message Batches na polovinu ceny.
 - **Hostovaná alternativa.** Managed Agents (beta) od Anthropicu nabízejí smyčku i sandbox jako službu. Pro tuto továrnu by to byla „varianta C“: méně infrastruktury, ale sandbox a síť už neřídíš sám.
 

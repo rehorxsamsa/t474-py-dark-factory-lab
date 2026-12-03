@@ -142,3 +142,14 @@ Kde zadání nic neříká, volím nejjednodušší řešení a zapisuju ho sem.
 | D99 | Knihovny z CDN | Pevné verze s atributem `integrity` (SHA-384) a `crossorigin` | Kompromitovaná CDN nesmí spustit cizí kód v dashboardu, který umí mergovat |
 | D100 | Gitea | Pin na `gitea/gitea:1.27`. Přechod na řadu 28.x je doporučení auditu | Tag `1` už nové verze nedostává a přechod na 28.x potřebuje přezkoušet inicializaci a Actions |
 | D101 | markdownlint | `.markdownlint-cli2.jsonc`: bez limitu délky řádku, `MD024` jen pro sourozence. `docs/zadani.md` a `prompts/` se nekontrolují | Česká próza se nezalamuje. Zadání je od uživatele a prompty nejsou dokumentace |
+
+## 2026-12-03 – provedení doporučení z auditu
+
+| # | Kontext | Rozhodnutí | Důvod |
+| --- | --- | --- | --- |
+| D102 | Verze služeb | `postgres:18` s novým volume `db18-data` (PostgreSQL 18 ukládá data do `/var/lib/postgresql/18/docker`), `redis:8`, `gitea/gitea:28.4`. Převod dat přes `pg_dump`/`pg_restore` ve skriptu, starý volume zůstává jako záloha | Uživatel zvolil převod historie. Major upgrade Postgresu přímo na starém volume nejde. Gitea si databázi převede sama, záloha volume předem |
+| D103 | Statické soubory | Knihovny dashboardu v repu (`web/static/vendor`), servíruje je WhiteNoise s `WHITENOISE_USE_FINDERS` (bez `collectstatic`). `factory` běží pod Gunicornem, `--reload` jen přes `GUNICORN_CMD_ARGS` v compose | Dashboard funguje offline a nezávisí na CDN. `runserver` není pro provoz. Kód je připojený z hostitele, takže reload zůstává |
+| D104 | Přihlášení | `FACTORY_AUTH` (výchozí vypnuto). Zapnuté: Django login pro dashboard, API přijme session nebo `Authorization: Bearer FACTORY_API_TOKEN` (porovnání v konstantním čase). Veřejné zůstávají `/login`, `/api/health` a statické soubory. Účet přes `createsuperuser` | Volba uživatele: lab beze změny, sdílený provoz jedním přepínačem |
+| D105 | Souběžné validace | Staging má `SHOP_SLOTS` nezávislých slotů (slot n = port 8000 + n, `POST /slots/{n}/deploy`). Validátor si vezme první volný slot přes zámek v Redisu `factory:staging-slot:{n}`. Compose: 3 sloty, worker concurrency 4 | Nejjednodušší rozšíření bez dalších kontejnerů. Každý slot má vlastní proces a tím i čistý globální stav |
+| D106 | Model podle role | `ANTHROPIC_MODEL_<ROLE>` a `ANTHROPIC_EFFORT_<ROLE>`. Audit ukládá model, který skutečně odpověděl (`AgentCall.model`). Metriky mají tabulku podle varianty, role a modelu. Starší volání model nemají („neuvedeno“) | Levnější model pro čtecí role se dá posoudit jen na datech. Živé měření spustí uživatel (volba uživatele) |
+| D107 | Mezera holdoutu | Neuzavírá se. Verdikt bez zlepšené skupiny nese varování a Integrátor ho dá do popisu PR i do časové osy | Uzavření by vyžadovalo změnit katalog e-shopu (hranice 1000 Kč přes HTTP nejde trefit). Člověk u lidské brány má vědět, že opravu ověřily jen testy a Recenzent |
