@@ -69,6 +69,13 @@ docker run --rm -v "$PWD:/w:ro" -w /w davidanson/markdownlint-cli2 "**/*.md"
 docker run --rm -v "$PWD:/m:ro" -w /m koalaman/shellcheck:stable $(git ls-files '*.sh')
 ```
 
+`docs/tutorial.html` je generovaný (needitovat ručně). Po změně `docs/tutorial/*.md` nebo kvízů ho přegeneruj a ověř:
+
+```bash
+docker run --rm -u 1000:1000 -v "$PWD:/w" -w /w python:3.13-slim python tools/tutorial/build.py
+docker run --rm -u 1000:1000 -v "$PWD:/w:ro" -w /w python:3.13-slim python tools/tutorial/build.py --check
+```
+
 Služby `agent-sandbox`, `agent-runner`, `staging`, `egress` a `ci` mají kód připojený **jen pro čtení** a bez automatického reloadu – po změně jejich kódu je restartuj (`docker compose restart agent-sandbox`). Formátovat se musí v jednorázovém kontejneru s připojením pro zápis:
 
 ```bash
@@ -95,7 +102,8 @@ t474-py-dark-factory-lab/
 ├── docker-compose.yml
 ├── .env.example
 ├── CLAUDE.md
-├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, tutorial/ (9 kapitol), img/, architektura (PNG)
+├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, tutorial/ (9 kapitol), tutorial.html (generovaný), img/, architektura (PNG)
+├── tools/tutorial/ generátor docs/tutorial.html: build.py, template.html, kvízy a slovník (quiz_part*.py)
 ├── factory/        Django projekt: orchestrátor, dashboard, API (služby factory + worker)
 │   ├── core/       doména bez frameworku (stavový automat, limity, protokoly)
 │   ├── web/        Django app: modely, views, šablony, Ninja API

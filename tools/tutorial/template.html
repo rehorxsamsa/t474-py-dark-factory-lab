@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tutoriál – Dark Factory Lab (Python)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Cpath d='M7 23V13l6 4v-4l6 4v-4l6 4v6z' fill='%2338bdf8'/%3E%3C/svg%3E">
+<!-- Generováno z docs/tutorial/*.md a tools/tutorial/quiz.py skriptem tools/tutorial/build.py. Needitovat ručně. -->
+<style>
+:root {
+  --bg: #f7f8fb; --surface: #ffffff; --text: #1e2433; --muted: #5b6477; --border: #e3e7ef;
+  --accent: #0b6bcb; --accent-soft: #e6f0fb; --code-bg: #0f172a; --code-text: #e2e8f0;
+  --inline-code: #eef1f6; --side-bg: #0f172a; --side-text: #cbd5e1; --side-muted: #7c8aa5;
+  --side-active: #38bdf8; --quiz: #f0f7ff; --quiz-border: #b9d6f5; --terms: #f3f9f1;
+  --terms-border: #bfe0b4; --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.05);
+  --radius: 10px; --side-w: 300px;
+}
+[data-theme="dark"] {
+  --bg: #0b1020; --surface: #121a2e; --text: #e3e8f2; --muted: #9aa6bd; --border: #243049;
+  --accent: #5cb2ff; --accent-soft: #15243f; --code-bg: #070b16; --inline-code: #1c2740;
+  --side-bg: #070b16; --quiz: #101d33; --quiz-border: #24426b; --terms: #0f2219;
+  --terms-border: #285238; --shadow: none;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace; }
+
+/* ---- sidebar ---- */
+#progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 30;
+  background: linear-gradient(90deg, #38bdf8, #818cf8); }
+aside { position: fixed; inset: 0 auto 0 0; width: var(--side-w); background: var(--side-bg);
+  color: var(--side-text); display: flex; flex-direction: column; z-index: 20;
+  transition: transform .2s ease; }
+.brand { padding: 20px 20px 12px; border-bottom: 1px solid #1e293b; }
+.brand b { display: block; color: #fff; font-size: 1.05rem; letter-spacing: .2px; }
+.brand small { color: var(--side-muted); }
+.search { padding: 12px 16px; }
+.search input { width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #334155;
+  background: #111c33; color: #e2e8f0; font: inherit; font-size: .9rem; }
+.search input:focus { outline: 2px solid var(--side-active); border-color: transparent; }
+.search .result { font-size: .78rem; color: var(--side-muted); min-height: 1.2em; margin-top: 4px; }
+nav { overflow-y: auto; padding: 4px 8px 24px; flex: 1; }
+nav ul { list-style: none; margin: 0; padding: 0; }
+nav li > ul { margin: 2px 0 8px 30px; display: none; }
+nav li.open > ul, nav.filtering li > ul { display: block; }
+nav a { display: block; color: var(--side-text); text-decoration: none; padding: 5px 10px;
+  border-radius: 6px; font-size: .86rem; line-height: 1.35; }
+nav a:hover { background: #1e293b; color: #fff; }
+nav a.lvl1 { font-weight: 600; font-size: .92rem; display: flex; gap: 10px; align-items: baseline; }
+nav a .num { flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1e293b;
+  color: var(--side-active); font-size: .75rem; display: inline-grid; place-items: center; }
+nav a.active { background: #1e293b; color: #fff; box-shadow: inset 3px 0 0 var(--side-active); }
+nav a.extra { color: var(--side-muted); }
+nav li.hidden { display: none; }
+.side-foot { padding: 12px 16px; border-top: 1px solid #1e293b; display: flex; gap: 8px; }
+.side-foot button { flex: 1; }
+
+button { font: inherit; font-size: .82rem; cursor: pointer; border-radius: 7px; padding: 6px 10px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+aside button { background: #111c33; border-color: #334155; color: var(--side-text); }
+button:hover { border-color: var(--accent); }
+#menu-btn { display: none; position: fixed; top: 10px; left: 10px; z-index: 25;
+  background: var(--side-bg); color: #fff; border: 0; padding: 8px 12px; }
+
+/* ---- content ---- */
+main { margin-left: var(--side-w); padding: 40px 48px 120px; }
+.chapter { max-width: 900px; margin: 0 auto 72px; }
+.eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; font-weight: 700;
+  color: var(--accent); margin: 0 0 4px; }
+h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 16px; }
+h2 { font-size: 1.85rem; line-height: 1.25; margin: 0 0 20px; padding-bottom: 12px;
+  border-bottom: 2px solid var(--border); }
+h3 { font-size: 1.3rem; margin: 36px 0 12px; }
+h4 { font-size: 1.05rem; margin: 24px 0 8px; }
+p, li { color: var(--text); }
+li { margin: 4px 0; }
+:not(pre) > code { background: var(--inline-code); padding: 1px 6px; border-radius: 5px;
+  font-size: .87em; overflow-wrap: anywhere; }
+pre { position: relative; background: var(--code-bg); color: var(--code-text); padding: 18px 18px 16px;
+  border-radius: var(--radius); overflow-x: auto; font-size: .85rem; line-height: 1.55; box-shadow: var(--shadow); }
+pre::before { content: attr(data-lang); position: absolute; top: 10px; right: 104px; font-size: .7rem;
+  color: #64748b; text-transform: uppercase; letter-spacing: .08em; }
+pre .copy { position: absolute; top: 6px; right: 8px; padding: 2px 8px; font-size: .72rem;
+  background: #1e293b; color: #cbd5e1; border-color: #334155; }
+pre .c { color: #7c8aa5; font-style: italic; } pre .s { color: #a5e3a1; } pre .k { color: #7cc4ff; }
+.table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--accent-soft); font-weight: 650; }
+tr:last-child td { border-bottom: 0; }
+blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+figure { margin: 24px 0; }
+figure img { width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border);
+  box-shadow: var(--shadow); cursor: zoom-in; }
+figcaption { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 8px; }
+.hero img { box-shadow: 0 10px 40px rgba(15,23,42,.18); }
+.how { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 4px 24px 12px; box-shadow: var(--shadow); }
+.stats { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 600;
+  padding: 4px 12px; border-radius: 99px; font-size: .85rem; }
+
+/* ---- quiz and glossary ---- */
+.quiz, .glossary { margin-top: 40px; border-radius: 14px; padding: 8px 24px 20px; }
+.quiz { background: var(--quiz); border: 1px solid var(--quiz-border); }
+.glossary { background: var(--terms); border: 1px solid var(--terms-border); }
+.box-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.box-head h3 { margin: 18px 0 4px; }
+.count { font-size: .75rem; font-weight: 600; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 99px; padding: 2px 10px; vertical-align: middle; margin-left: 6px; }
+.hint { color: var(--muted); font-size: .88rem; margin: 0 0 12px; }
+details { background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+  margin: 8px 0; transition: box-shadow .15s; }
+details:hover { box-shadow: var(--shadow); }
+summary { cursor: pointer; padding: 11px 16px 11px 44px; position: relative; list-style: none; font-weight: 550; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ""; position: absolute; left: 18px; top: 18px; width: 7px; height: 7px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg);
+  transition: transform .15s; }
+details[open] > summary::before { transform: rotate(45deg); top: 16px; }
+.qa summary { padding-left: 76px; }
+.qa summary::before { left: 52px; }
+.qn { position: absolute; left: 12px; top: 10px; width: 30px; height: 26px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); border-radius: 6px; font-size: .78rem; font-weight: 700; }
+.answer { padding: 2px 18px 14px 44px; color: var(--text); border-top: 1px dashed var(--border); margin-top: 0; }
+.qa .answer { padding-left: 76px; }
+.answer::before { content: "Odpověď"; display: block; font-size: .7rem; text-transform: uppercase;
+  letter-spacing: .1em; color: var(--muted); margin: 10px 0 2px; font-weight: 700; }
+.term .answer::before { content: "Vysvětlení"; }
+.terms { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; }
+.term summary { font-weight: 600; }
+mark { background: #fde68a; color: #1e2433; border-radius: 3px; padding: 0 2px; }
+.hidden-by-search { display: none; }
+
+#lightbox { position: fixed; inset: 0; background: rgba(2,6,23,.88); display: none; place-items: center;
+  z-index: 50; cursor: zoom-out; padding: 24px; }
+#lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+#lightbox.show { display: grid; }
+#top { position: fixed; right: 20px; bottom: 20px; opacity: 0; pointer-events: none; transition: opacity .2s;
+  box-shadow: var(--shadow); }
+#top.show { opacity: 1; pointer-events: auto; }
+
+@media (max-width: 1100px) { .terms { grid-template-columns: 1fr; } main { padding: 32px 28px 100px; } }
+@media (max-width: 860px) {
+  aside { transform: translateX(-100%); }
+  body.menu-open aside { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.5); }
+  #menu-btn { display: block; }
+  main { margin-left: 0; padding: 56px 18px 100px; }
+  .qa summary { padding-left: 64px; } .qa .answer, .answer { padding-left: 18px; }
+}
+@media print {
+  aside, #menu-btn, #top, #progress, .toggle-all, pre .copy { display: none !important; }
+  main { margin: 0; padding: 0; }
+  details > .answer { display: block; }
+  details { break-inside: avoid; }
+  pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<button id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+<aside id="sidebar">
+  <div class="brand"><b>Dark Factory Lab</b><small>Tutoriál · {{STATS}}</small></div>
+  <div class="search">
+    <input id="search" type="search" placeholder="Hledat v tutoriálu…" aria-label="Hledat v tutoriálu" autocomplete="off">
+    <div class="result" id="search-result" aria-live="polite"></div>
+  </div>
+  <nav id="nav" aria-label="Obsah"><ul>
+{{NAV}}
+  </ul></nav>
+  <div class="side-foot">
+    <button id="theme" type="button">Tmavý / světlý</button>
+    <button id="expand" type="button">Rozbalit vše</button>
+  </div>
+</aside>
+<main id="main">
+{{CONTENT}}
+<p style="text-align:center;color:var(--muted);font-size:.85rem"><span class="stats">{{STATS}}</span><br>Vygenerováno z <code>docs/tutorial/</code> skriptem <code>tools/tutorial/build.py</code>.</p>
+</main>
+<div id="lightbox" role="dialog" aria-label="Zvětšený obrázek"><img alt=""></div>
+<button id="top" type="button" aria-label="Nahoru">↑ Nahoru</button>
+<script>
+(() => {
+  const root = document.documentElement;
+  const stored = localStorage.getItem("t474-theme");
+  root.dataset.theme = stored || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.getElementById("theme").addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("t474-theme", root.dataset.theme);
+  });
+
+  // mobile menu
+  const menuBtn = document.getElementById("menu-btn");
+  menuBtn.addEventListener("click", () => {
+    const open = document.body.classList.toggle("menu-open");
+    menuBtn.setAttribute("aria-expanded", String(open));
+  });
+  document.getElementById("nav").addEventListener("click", e => {
+    if (e.target.closest("a")) document.body.classList.remove("menu-open");
+  });
+
+  // scrollspy: highlight the section being read and open its submenu
+  const links = [...document.querySelectorAll("nav a")];
+  const byId = new Map(links.map(a => [a.getAttribute("href").slice(1), a]));
+  const targets = [...byId.keys()].map(id => document.getElementById(id)).filter(Boolean);
+  const progress = document.getElementById("progress");
+  const topBtn = document.getElementById("top");
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const y = window.scrollY + 120;
+    let current = targets[0];
+    for (const t of targets) { if (t.offsetTop <= y) current = t; else break; }
+    links.forEach(a => a.classList.remove("active"));
+    const link = byId.get(current.id);
+    if (link) {
+      link.classList.add("active");
+      document.querySelectorAll("nav li.open").forEach(li => li.classList.remove("open"));
+      const top = link.closest("nav > ul > li");
+      if (top) top.classList.add("open");
+    }
+    const max = document.documentElement.scrollHeight - innerHeight;
+    progress.style.width = `${max > 0 ? (scrollY / max) * 100 : 0}%`;
+    topBtn.classList.toggle("show", scrollY > 800);
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } });
+  onScroll();
+  topBtn.addEventListener("click", () => scrollTo({ top: 0 }));
+
+  // show / hide all answers of one quiz or glossary
+  document.querySelectorAll(".toggle-all").forEach(btn => {
+    const label = btn.textContent;
+    btn.addEventListener("click", () => {
+      const box = btn.closest("section");
+      const items = box.querySelectorAll("details");
+      const open = ![...items].every(d => d.open);
+      items.forEach(d => { d.open = open; });
+      btn.textContent = open ? "Skrýt odpovědi" : label;
+    });
+  });
+  let allOpen = false;
+  document.getElementById("expand").addEventListener("click", e => {
+    allOpen = !allOpen;
+    document.querySelectorAll("main details").forEach(d => { d.open = allOpen; });
+    e.target.textContent = allOpen ? "Sbalit vše" : "Rozbalit vše";
+  });
+
+  // copy buttons
+  document.querySelectorAll("pre .copy").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const code = btn.parentElement.querySelector("code").innerText;
+      try { await navigator.clipboard.writeText(code); btn.textContent = "Zkopírováno"; }
+      catch { btn.textContent = "Nelze"; }
+      setTimeout(() => { btn.textContent = "Kopírovat"; }, 1500);
+    });
+  });
+
+  // lightbox
+  const box = document.getElementById("lightbox");
+  document.querySelectorAll("figure img").forEach(img => img.addEventListener("click", () => {
+    box.querySelector("img").src = img.src; box.classList.add("show");
+  }));
+  box.addEventListener("click", () => box.classList.remove("show"));
+  addEventListener("keydown", e => { if (e.key === "Escape") box.classList.remove("show"); });
+
+  // search: filters quiz questions and glossary terms, highlights hits, filters the menu
+  const main = document.getElementById("main");
+  const search = document.getElementById("search");
+  const result = document.getElementById("search-result");
+  const nav = document.getElementById("nav");
+  const cards = [...document.querySelectorAll("main details")];
+  const navItems = [...document.querySelectorAll("nav li")];
+  const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const plain = new Map(cards.map(c => [c, norm(c.textContent)]));
+  const clearMarks = () => document.querySelectorAll("main mark").forEach(m => m.replaceWith(m.textContent));
+  const markIn = (el, q) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const i = norm(node.data).indexOf(q);
+      if (i < 0 || node.parentElement.closest("pre")) continue;
+      const hit = node.splitText(i); hit.splitText(q.length);
+      const mark = document.createElement("mark"); mark.textContent = hit.data; hit.replaceWith(mark);
+    }
+  };
+  let timer;
+  search.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      clearMarks();
+      main.normalize();
+      const q = norm(search.value.trim());
+      nav.classList.toggle("filtering", q.length > 1);
+      if (q.length < 2) {
+        cards.forEach(c => c.classList.remove("hidden-by-search"));
+        navItems.forEach(li => li.classList.remove("hidden"));
+        result.textContent = "";
+        return;
+      }
+      let hits = 0;
+      cards.forEach(c => {
+        const ok = plain.get(c).includes(q);
+        c.classList.toggle("hidden-by-search", !ok);
+        if (ok) { hits++; markIn(c, q); }
+      });
+      // a menu item stays when its section mentions the query
+      navItems.forEach(li => {
+        const id = li.querySelector("a").getAttribute("href").slice(1);
+        const el = document.getElementById(id);
+        let text = el ? el.textContent : "";
+        if (el && el.tagName === "H3") {   // a heading: its text up to the next heading
+          let n = el.nextElementSibling;
+          while (n && !/^H[23]$/.test(n.tagName) && !n.matches("section")) { text += n.textContent; n = n.nextElementSibling; }
+        }
+        li.classList.toggle("hidden", !norm(text).includes(q));
+      });
+      document.querySelectorAll("main .chapter > p, main .chapter li, main .chapter td").forEach(el => markIn(el, q));
+      result.textContent = `${hits} otázek a pojmů obsahuje „${search.value.trim()}“`;
+    }, 150);
+  });
+})();
+</script>
+</body>
+</html>

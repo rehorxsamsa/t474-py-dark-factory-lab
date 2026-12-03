@@ -550,3 +550,10 @@ Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený pro
 - Rozšíření GitHub a video dema.
 - Otevřené PR v Gitea (#2–#21) čekají na lidskou bránu, případně `sh gitea/reset-target-repo.sh`.
 - Volume `db-data` (PostgreSQL 16) a zálohy v `backups/` lze po kontrole smazat.
+
+## Interaktivní tutoriál `docs/tutorial.html` (2026-12-03)
+
+- Jeden soběstačný soubor bez externích zdrojů: 9 kapitol, menu vlevo se zvýrazněním čtené části, hledání, tmavý režim a tisk.
+- Za každou kapitolou je kvíz se skrytými odpověďmi a slovník pojmů se skrytým vysvětlením. Celkem 153 otázek a 149 pojmů.
+- Screenshoty (domovská stránka, architektura, holdout, metriky) jsou vložené jako data URI. Domovská stránka je i v README (`docs/img/home.png`).
+- Generuje se z `docs/tutorial/*.md` a `tools/tutorial/` (`build.py`, `--check`). Generátor prošel ruff a `mypy --strict`, stránka v Playwright bez chyb v konzoli a bez rozbitých odkazů.

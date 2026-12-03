@@ -9,11 +9,12 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
 - Tutoriál (9 kapitol, poslední „AI v praxi“): [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
+- **Interaktivní tutoriál v jednom souboru:** [`docs/tutorial.html`](docs/tutorial.html). Má menu vlevo, kvíz se skrytými odpověďmi a slovník pojmů za každou kapitolou (153 otázek, 149 pojmů), hledání a tmavý režim a funguje offline
 - Audit (prosinec 2026): [`docs/audit.md`](docs/audit.md)
 
 > **Stav:** hotové milníky 1–7 (MVP) a audit. Naostro továrna opravila všech 10 vložených chyb (každou za $0,12–0,24). Ticket projde celou továrnou až do skutečného pull requestu v Gitea se zelenou CI. Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude: varianta A (`AGENT_RUNNER=api`), nebo varianta B (`AGENT_RUNNER=sdk`). Validátor spouští skryté scénáře proti stagingu, Integrátor otevře PR a merge schvaluje člověk. Bez API klíče jde celé demo přehrát ze záznamu (`AGENT_RUNNER=replay`, $0). Výchozí `AGENT_RUNNER=fake` je skriptovaný a do Gitea nic neposílá. Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
 
-![Dashboard](docs/img/dashboard.png)
+![Domovská stránka dashboardu](docs/img/home.png)
 
 ## Spuštění
 
@@ -221,6 +222,13 @@ docker run --rm -v "$PWD:/m:ro" -w /m koalaman/shellcheck:stable $(git ls-files 
 for f in $(git ls-files '*Dockerfile'); do docker run --rm -i hadolint/hadolint < "$f"; done
 ```
 
+`docs/tutorial.html` se generuje z kapitol v `docs/tutorial/*.md`, kvízů a slovníku v `tools/tutorial/quiz_part*.py` a screenshotů v `docs/img/`. Po změně kapitoly ho vygeneruj znovu. `--check` jen ověří, že je aktuální:
+
+```bash
+docker run --rm -u 1000:1000 -v "$PWD:/w" -w /w python:3.13-slim python tools/tutorial/build.py
+docker run --rm -u 1000:1000 -v "$PWD:/w:ro" -w /w python:3.13-slim python tools/tutorial/build.py --check
+```
+
 Poslední výsledky jsou v [`docs/audit.md`](docs/audit.md).
 
 ## Služby
@@ -255,7 +263,8 @@ ci/             image Gitea Actions runneru (act_runner, Python s pytest/ruff/my
 scripts/        demo.sh (replay dema), check-guardrails.sh
 agent-sandbox/  varianta A: FastAPI exec API s allowlistem nástrojů
 agent-runner/   varianta B: Claude Agent SDK + FastAPI obálka, politika nástrojů
-docs/           zadání, průběh, rozhodnutí, tutoriál, scénář dema, screenshoty
+docs/           zadání, průběh, rozhodnutí, tutoriál (kapitoly + tutorial.html), scénář dema, screenshoty
+tools/tutorial/ generátor docs/tutorial.html (build.py, šablona, kvízy a slovník)
 ```
 
 Závislosti spravuje `uv` (`pyproject.toml` + `uv.lock` v `factory/` a `target-shop/`). Lock se aktualizuje taky v kontejneru:
