@@ -1,25 +1,11 @@
 """The proxy against a local echo server – no internet needed."""
 
 import asyncio
-from collections.abc import AsyncIterator
 
 import pytest
 
 from proxy.server import parse_allowlist, parse_target, serve
-
-
-async def echo(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-    while data := await reader.read(1024):
-        writer.write(b"echo:" + data)
-        await writer.drain()
-    writer.close()
-
-
-@pytest.fixture
-async def upstream() -> AsyncIterator[int]:
-    server = await asyncio.start_server(echo, "127.0.0.1", 0)
-    async with server:
-        yield server.sockets[0].getsockname()[1]
+from tests.conftest import echo
 
 
 async def start_proxy(allowed_port: int) -> tuple[asyncio.Server, int]:
