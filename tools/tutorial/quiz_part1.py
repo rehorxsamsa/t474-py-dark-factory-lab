@@ -176,6 +176,14 @@ QUIZ_2 = [
         "13 služeb. API klíč mají jen `factory`, `worker` (orchestrátor, varianta A) a `agent-runner` (varianta B). Sandbox, staging a CI ho nemají, protože tam běží kód napsaný modelem.",
     ),
     (
+        "Které kontejnery leží ve schématu na hranici sítí `public` a `backend` a proč?",
+        "`factory`, `adminer`, `gitea` a `egress`. Jsou v obou sítích: první tři vystavují porty hostiteli na `127.0.0.1`, `egress` je jediná cesta do internetu. Všechno ostatní je jen v síti `backend` s `internal: true`, odkud ven nevede žádná cesta.",
+    ),
+    (
+        "Jak se build e-shopu dostane ze sandboxu na staging?",
+        "Přes sdílený volume `sandbox-work`. `agent-sandbox` do něj build vyexportuje, `staging` ho má připojený jen pro čtení a nasadí ho do slotu, proti kterému Validátor pouští skryté scénáře. Staging tak nemůže pracovní kopii agentů změnit.",
+    ),
+    (
         "K čemu je služba `gitea-init` a proč je jednorázová?",
         "Při prvním startu založí účty, repozitář, ochranu `main` a token robota. Pak skončí. Je idempotentní: při dalším startu nic nerozbije, jen zkontroluje, že vše existuje.",
     ),

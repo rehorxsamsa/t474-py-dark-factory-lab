@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import containers  # noqa: E402
 import erd  # noqa: E402
 from quiz import GLOSSARY, QUIZ  # noqa: E402
 
@@ -214,6 +215,14 @@ def markdown(text: str, chapter: str) -> tuple[str, str, list[tuple[str, str]]]:
                 out.append(
                     f'<figure class="diagram">{erd.render(source)}<figcaption>Relační schéma '
                     "databáze (najetím myší na sloupec uvidíš poznámku)</figcaption></figure>"
+                    f'<details class="source"><summary>Zdroj diagramu (Mermaid)</summary>{pre}'
+                    "</details>"
+                )
+            elif lang == "mermaid" and source.lstrip().startswith("flowchart"):
+                containers.check(ROOT / "docker-compose.yml", source)
+                out.append(
+                    f'<figure class="diagram">{containers.render()}<figcaption>Schéma Docker '
+                    "kontejnerů (najetím myší na box uvidíš název kontejneru)</figcaption></figure>"
                     f'<details class="source"><summary>Zdroj diagramu (Mermaid)</summary>{pre}'
                     "</details>"
                 )

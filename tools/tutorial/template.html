@@ -116,6 +116,26 @@ figcaption { text-align: center; color: var(--muted); font-size: .85rem; margin-
 .erd-hole { fill: var(--surface); stroke: var(--muted); stroke-width: 1.6; }
 .erd-label { fill: var(--muted); font-size: 12px; }
 .erd g:hover > .erd-col { fill: var(--accent); }
+.dk { width: 100%; height: auto; display: block; font-family: ui-sans-serif, system-ui, sans-serif; }
+.dk-world { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+.dk-public { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; opacity: .55; }
+.dk-backend { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 7 5; }
+.dk-net { fill: var(--accent); font-size: 13px; font-weight: 650; }
+.dk-box rect { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+.dk-hard rect, .dk-swatch-hard { fill: var(--surface); stroke: #ea580c; stroke-width: 2.2; }
+.dk-box:hover rect { stroke-width: 3; }
+.dk-name { fill: var(--text); font-size: 15px; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.dk-port { fill: var(--accent); font-size: 13px; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.dk-cont { fill: var(--muted); font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.dk-role { fill: var(--text); font-size: 12.5px; }
+.dk-note { fill: var(--muted); font-size: 11.5px; }
+.dk-lock { font-size: 13px; }
+.dk-edge polyline, .dk-legend-line { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.dk-head { fill: var(--muted); }
+.dk-dashed polyline, .dk-legend-line.dk-dashed { stroke-dasharray: 5 4; }
+.dk-label { fill: var(--muted); font-size: 11.5px; font-weight: 600; paint-order: stroke;
+  stroke: var(--surface); stroke-width: 4px; }
+.dk-legend text { fill: var(--text); font-size: 12.5px; }
 details.source { margin-top: -8px; }
 details.source pre { margin: 0 12px 12px; }
 .hero img { box-shadow: 0 10px 40px rgba(15,23,42,.18); }

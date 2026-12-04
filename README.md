@@ -9,7 +9,7 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 - Rozhodnutí mimo zadání: [`docs/decisions.md`](docs/decisions.md)
 
 - Tutoriál (9 kapitol, poslední „AI v praxi“): [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
-- **Interaktivní tutoriál v jednom souboru:** [`docs/tutorial.html`](docs/tutorial.html). Má menu vlevo, kvíz se skrytými odpověďmi a slovník pojmů za každou kapitolou (160 otázek, 155 pojmů), na konci příloha s technologiemi a verzemi, funkcemi, dovednostmi, triky a 7 zajímavostmi a příloha o architektuře pro seniorního vývojáře. Má hledání a tmavý režim a funguje offline
+- **Interaktivní tutoriál v jednom souboru:** [`docs/tutorial.html`](docs/tutorial.html). Má menu vlevo, kvíz se skrytými odpověďmi a slovník pojmů za každou kapitolou (162 otázek, 155 pojmů), na konci příloha s technologiemi a verzemi, funkcemi, dovednostmi, triky a 7 zajímavostmi a příloha o architektuře pro seniorního vývojáře. Má hledání a tmavý režim a funguje offline
 - **Prezentace:** [`docs/prezentace.pptx`](docs/prezentace.pptx) (17 snímků s poznámkami pro přednášejícího). Generuje ji `tools/presentation/build.js`. Jak aplikaci prezentovat (formáty podle publika, příprava, slidy, živé demo, záložní plán, otázky a odpovědi): [`docs/presentation-app.md`](docs/presentation-app.md)
 - Audit (prosinec 2026): [`docs/audit.md`](docs/audit.md)
 

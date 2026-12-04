@@ -554,7 +554,7 @@ Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený pro
 ## Interaktivní tutoriál `docs/tutorial.html` (2026-12-03)
 
 - Jeden soběstačný soubor bez externích zdrojů: 9 kapitol, menu vlevo se zvýrazněním čtené části, hledání, tmavý režim a tisk.
-- Za každou kapitolou je kvíz se skrytými odpověďmi a slovník pojmů se skrytým vysvětlením. Celkem 160 otázek a 155 pojmů (včetně ERD v kapitole 3).
+- Za každou kapitolou je kvíz se skrytými odpověďmi a slovník pojmů se skrytým vysvětlením. Celkem 162 otázek a 155 pojmů (včetně ERD v kapitole 3 a schématu kontejnerů v kapitole 2).
 - Screenshoty (domovská stránka, architektura, holdout, metriky) jsou vložené jako data URI. Domovská stránka je i v README (`docs/img/home.png`).
 - Generuje se z `docs/tutorial/*.md` a `tools/tutorial/` (`build.py`, `--check`). Generátor prošel ruff a `mypy --strict`, stránka v Playwright bez chyb v konzoli a bez rozbitých odkazů.
 
