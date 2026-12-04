@@ -33,7 +33,11 @@ FIGURES = {
     "08-metriky-a-demo": ("docs/img/metrics.png", "Stránka Metriky: srovnání A/B"),
 }
 HOME_SCREENSHOT = "docs/img/home.png"
-APPENDIX = "priloha-technologie.md"
+# Appendices at the end, without a quiz: (file, section id, menu label, anchor prefix)
+APPENDICES = (
+    ("priloha-technologie.md", "appendix", "P1", "p1"),
+    ("priloha-architektura.md", "appendix-architecture", "P2", "p2"),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,7 +337,7 @@ def intro_html() -> str:
     )
 
 
-def nav_html(chapters: list[Chapter], appendix: Chapter) -> str:
+def nav_html(chapters: list[Chapter], appendices: list[tuple[str, str, Chapter]]) -> str:
     items = ['<li><a href="#intro" class="lvl1"><span class="num">0</span>Začni zde</a></li>']
     for ch in chapters:
         subs = "".join(
@@ -348,23 +352,30 @@ def nav_html(chapters: list[Chapter], appendix: Chapter) -> str:
             f'<li><a href="#ch-{ch.number}" class="lvl1"><span class="num">{int(ch.number)}'
             f"</span>{html.escape(ch.title)}</a><ul>{subs}</ul></li>"
         )
-    subs = "".join(
-        f'<li><a href="#{anchor}">{html.escape(text)}</a></li>'
-        for anchor, text in appendix.headings
-    )
-    items.append(
-        '<li><a href="#appendix" class="lvl1"><span class="num">P</span>'
-        f"{html.escape(appendix.title)}</a><ul>{subs}</ul></li>"
-    )
+    for section_id, label, appendix in appendices:
+        subs = "".join(
+            f'<li><a href="#{anchor}">{html.escape(text)}</a></li>'
+            for anchor, text in appendix.headings
+        )
+        items.append(
+            f'<li><a href="#{section_id}" class="lvl1"><span class="num">{label}</span>'
+            f"{html.escape(appendix.title)}</a><ul>{subs}</ul></li>"
+        )
     return "\n".join(items)
 
 
-def load_appendix() -> Chapter:
-    """The appendix (technologies, features, skills, tricks) has no quiz."""
-    text = (CHAPTERS_DIR / APPENDIX).read_text(encoding="utf-8")
-    title, body, headings = markdown(text, "99-priloha")
-    title = title.removeprefix("Příloha: ")
-    return Chapter("priloha", "99", title[:1].upper() + title[1:], body, tuple(headings))
+def load_appendices() -> list[tuple[str, str, Chapter]]:
+    """Appendices (technologies, architecture) have no quiz or glossary."""
+    appendices = []
+    for file_name, section_id, label, prefix in APPENDICES:
+        text = (CHAPTERS_DIR / file_name).read_text(encoding="utf-8")
+        title, body, headings = markdown(text, prefix)
+        title = title.removeprefix("Příloha: ")
+        title = title[:1].upper() + title[1:]
+        appendices.append(
+            (section_id, label, Chapter(prefix, prefix, title, body, tuple(headings)))
+        )
+    return appendices
 
 
 def build() -> str:
@@ -378,14 +389,15 @@ def build() -> str:
             f"{int(ch.number)}</p><h2>{html.escape(ch.title)}</h2>{ch.body}"
             f"{quiz_html(ch.key, ch.number)}{glossary_html(ch.key, ch.number)}</section>"
         )
-    appendix = load_appendix()
-    sections.append(
-        f'<section class="chapter appendix" id="appendix"><p class="eyebrow">Příloha</p>'
-        f"<h2>{html.escape(appendix.title)}</h2>{appendix.body}</section>"
-    )
+    appendices = load_appendices()
+    for section_id, label, appendix in appendices:
+        sections.append(
+            f'<section class="chapter appendix" id="{section_id}"><p class="eyebrow">Příloha '
+            f"{label[1:]}</p><h2>{html.escape(appendix.title)}</h2>{appendix.body}</section>"
+        )
     template = (Path(__file__).parent / "template.html").read_text(encoding="utf-8")
     return (
-        template.replace("{{NAV}}", nav_html(chapters, appendix))
+        template.replace("{{NAV}}", nav_html(chapters, appendices))
         .replace("{{CONTENT}}", "\n".join(sections))
         .replace("{{STATS}}", f"{len(chapters)} kapitol · {total_q} otázek · {total_t} pojmů")
     )
