@@ -104,7 +104,7 @@ t474-py-dark-factory-lab/
 ├── docker-compose.yml
 ├── .env.example
 ├── CLAUDE.md
-├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, tutorial/ (9 kapitol), tutorial.html a prezentace.pptx (generované), img/, architektura (PNG)
+├── docs/           zadani.md, progress.md, decisions.md, audit.md, demo.md, presentation-app.md, tutorial/ (9 kapitol), tutorial.html a prezentace.pptx (generované), img/, architektura (PNG)
 ├── tools/tutorial/ generátor docs/tutorial.html: build.py, template.html, kvízy a slovník (quiz_part*.py)
 ├── tools/presentation/ generátor docs/prezentace.pptx: build.js (pptxgenjs, Node jen v Dockeru)
 ├── factory/        Django projekt: orchestrátor, dashboard, API (služby factory + worker)

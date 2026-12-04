@@ -568,3 +568,4 @@ Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený pro
 - Na konci tutoriálu je příloha `docs/tutorial/priloha-technologie.md`: 31 technologií s verzemi, 16 funkcí, 14 dovedností a 21 triků, vše seřazené podle důležitosti.
 - Příloha tutoriálu končí sekcí 7 zajímavostí. Čísla v ní pocházejí z živých běhů zapsaných výše.
 - Druhá příloha tutoriálu `docs/tutorial/priloha-architektura.md` vysvětluje architekturu pro seniorního vývojáře: topologii, vrstvy a porty, automat, krok orchestrátoru, Celery, kill switch, sandbox, varianty A/B, Validátor, hranice důvěry, kompromisy a místa pro rozšíření.
+- `docs/presentation-app.md`: průvodce prezentací aplikace (formáty podle publika, příprava, 25minutový průběh, slidy podrobně, živé demo, záložní plán, otázky a odpovědi, čísla).

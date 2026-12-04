@@ -10,7 +10,7 @@ Agentní pipeline, která z bug-ticketu bez zásahu člověka vyrobí otestovan�
 
 - Tutoriál (9 kapitol, poslední „AI v praxi“): [`docs/tutorial/`](docs/tutorial/README.md) · scénář dema: [`docs/demo.md`](docs/demo.md)
 - **Interaktivní tutoriál v jednom souboru:** [`docs/tutorial.html`](docs/tutorial.html). Má menu vlevo, kvíz se skrytými odpověďmi a slovník pojmů za každou kapitolou (160 otázek, 155 pojmů), na konci příloha s technologiemi a verzemi, funkcemi, dovednostmi, triky a 7 zajímavostmi a příloha o architektuře pro seniorního vývojáře. Má hledání a tmavý režim a funguje offline
-- **Prezentace:** [`docs/prezentace.pptx`](docs/prezentace.pptx) (17 snímků s poznámkami pro přednášejícího). Generuje ji `tools/presentation/build.js`
+- **Prezentace:** [`docs/prezentace.pptx`](docs/prezentace.pptx) (17 snímků s poznámkami pro přednášejícího). Generuje ji `tools/presentation/build.js`. Jak aplikaci prezentovat (formáty podle publika, příprava, slidy, živé demo, záložní plán, otázky a odpovědi): [`docs/presentation-app.md`](docs/presentation-app.md)
 - Audit (prosinec 2026): [`docs/audit.md`](docs/audit.md)
 
 > **Stav:** hotové milníky 1–7 (MVP) a audit. Naostro továrna opravila všech 10 vložených chyb (každou za $0,12–0,24). Ticket projde celou továrnou až do skutečného pull requestu v Gitea se zelenou CI. Triage, Reproduktor, Programátor a Recenzent jsou agenti nad Claude: varianta A (`AGENT_RUNNER=api`), nebo varianta B (`AGENT_RUNNER=sdk`). Validátor spouští skryté scénáře proti stagingu, Integrátor otevře PR a merge schvaluje člověk. Bez API klíče jde celé demo přehrát ze záznamu (`AGENT_RUNNER=replay`, $0). Výchozí `AGENT_RUNNER=fake` je skriptovaný a do Gitea nic neposílá. Výsledky živých ověření jsou v [`docs/progress.md`](docs/progress.md).
@@ -95,7 +95,7 @@ sh scripts/demo.sh          # přehraje 5 demo ticketů ze záznamu, ~4 minuty, 
 - Záznamy 1, 4 a 5 jsou ze skutečných běhů. Záznamy 2 a 3 jsou **scénované** (napsané pro demo, v dashboardu označené), protože model v živém běhu obě chyby opravil napoprvé.
 - Jednotlivý replay spustíš u ticketu volbou „záznam – bez modelu“. Ze skutečného běhu uložíš nový záznam příkazem `docker compose exec factory python manage.py record_run <id>`.
 - Pro skutečné PR musí být `GIT_HOSTING=gitea` (výchozí v `.env.example`).
-- Scénář prezentace s časy je v [`docs/demo.md`](docs/demo.md).
+- Scénář prezentace s časy je v [`docs/demo.md`](docs/demo.md). Průvodce pro přednášejícího je v [`docs/presentation-app.md`](docs/presentation-app.md).
 
 ![Smyčka holdoutu](docs/img/run-holdout-loop.png)
 
