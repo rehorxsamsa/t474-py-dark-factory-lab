@@ -33,6 +33,7 @@ FIGURES = {
     "08-metriky-a-demo": ("docs/img/metrics.png", "Stránka Metriky: srovnání A/B"),
 }
 HOME_SCREENSHOT = "docs/img/home.png"
+APPENDIX = "priloha-technologie.md"
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,7 +333,7 @@ def intro_html() -> str:
     )
 
 
-def nav_html(chapters: list[Chapter]) -> str:
+def nav_html(chapters: list[Chapter], appendix: Chapter) -> str:
     items = ['<li><a href="#intro" class="lvl1"><span class="num">0</span>Začni zde</a></li>']
     for ch in chapters:
         subs = "".join(
@@ -347,7 +348,23 @@ def nav_html(chapters: list[Chapter]) -> str:
             f'<li><a href="#ch-{ch.number}" class="lvl1"><span class="num">{int(ch.number)}'
             f"</span>{html.escape(ch.title)}</a><ul>{subs}</ul></li>"
         )
+    subs = "".join(
+        f'<li><a href="#{anchor}">{html.escape(text)}</a></li>'
+        for anchor, text in appendix.headings
+    )
+    items.append(
+        '<li><a href="#appendix" class="lvl1"><span class="num">P</span>'
+        f"{html.escape(appendix.title)}</a><ul>{subs}</ul></li>"
+    )
     return "\n".join(items)
+
+
+def load_appendix() -> Chapter:
+    """The appendix (technologies, features, skills, tricks) has no quiz."""
+    text = (CHAPTERS_DIR / APPENDIX).read_text(encoding="utf-8")
+    title, body, headings = markdown(text, "99-priloha")
+    title = title.removeprefix("Příloha: ")
+    return Chapter("priloha", "99", title[:1].upper() + title[1:], body, tuple(headings))
 
 
 def build() -> str:
@@ -361,9 +378,14 @@ def build() -> str:
             f"{int(ch.number)}</p><h2>{html.escape(ch.title)}</h2>{ch.body}"
             f"{quiz_html(ch.key, ch.number)}{glossary_html(ch.key, ch.number)}</section>"
         )
+    appendix = load_appendix()
+    sections.append(
+        f'<section class="chapter appendix" id="appendix"><p class="eyebrow">Příloha</p>'
+        f"<h2>{html.escape(appendix.title)}</h2>{appendix.body}</section>"
+    )
     template = (Path(__file__).parent / "template.html").read_text(encoding="utf-8")
     return (
-        template.replace("{{NAV}}", nav_html(chapters))
+        template.replace("{{NAV}}", nav_html(chapters, appendix))
         .replace("{{CONTENT}}", "\n".join(sections))
         .replace("{{STATS}}", f"{len(chapters)} kapitol · {total_q} otázek · {total_t} pojmů")
     )

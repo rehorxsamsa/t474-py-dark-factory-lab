@@ -16,6 +16,8 @@
 8. [Metriky, replay a průchod demem](08-metriky-a-demo.md)
 9. [AI v praxi: dovednosti, nástroje, zkušenosti a triky](09-ai-v-praxi.md)
 
+Příloha: [technologie s verzemi, funkce, dovednosti a triky seřazené podle důležitosti](priloha-technologie.md)
+
 ## Co budeš potřebovat
 
 - Docker s Compose v2. Python se na hostiteli neinstaluje, vše běží v kontejnerech.

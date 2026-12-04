@@ -565,3 +565,4 @@ Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený pro
 - Generuje `tools/presentation/build.js` (pptxgenjs 4.0.1 v kontejneru `node:24-slim`). Prošla validací OOXML a vizuální kontrolou v LibreOffice.
 - Screenshot metrik (`docs/img/metrics.png`) je obnovený s daty. Popisek volání bez uloženého modelu je teď „neuvedeno (starší běh)“.
 - Kapitola 3 má relační schéma databáze (ERD). V Markdownu je jako Mermaid a v `docs/tutorial.html` jako vložené SVG, které vykreslí `tools/tutorial/erd.py` bez CDN.
+- Na konci tutoriálu je příloha `docs/tutorial/priloha-technologie.md`: 31 technologií s verzemi, 16 funkcí, 14 dovedností a 21 triků, vše seřazené podle důležitosti.
