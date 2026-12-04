@@ -569,3 +569,10 @@ Doporučení z auditu (Gitea 28, PostgreSQL 18, přihlášení pro sdílený pro
 - Příloha tutoriálu končí sekcí 7 zajímavostí. Čísla v ní pocházejí z živých běhů zapsaných výše.
 - Druhá příloha tutoriálu `docs/tutorial/priloha-architektura.md` vysvětluje architekturu pro seniorního vývojáře: topologii, vrstvy a porty, automat, krok orchestrátoru, Celery, kill switch, sandbox, varianty A/B, Validátor, hranice důvěry, kompromisy a místa pro rozšíření.
 - `docs/presentation-app.md`: průvodce prezentací aplikace (formáty podle publika, příprava, 25minutový průběh, slidy podrobně, živé demo, záložní plán, otázky a odpovědi, čísla).
+
+## Úplné testování a doplnění testů (2026-12-04)
+
+- Prošly všechny kontroly: pytest, `mypy --strict`, ruff v pěti službách, testy e-shopu, guardrails, ShellCheck, markdownlint a kontrola tutoriálu.
+- Přibylo 85 testů (celkem 460) na chybové a okrajové cesty: egress (nepřátelské požadavky a pokusy obejít allowlist), staging (nezdravý build, SIGKILL, ukončení), sandbox (404 všech endpointů, chyba klonu, čtení souborů), runner (`git_tracker` proti gitu), factory (Celery úlohy, sloty stagingu, `record_run`, `demo_replay`, výpadky Gitea, sandboxu a Redisu, diffy).
+- Pokrytí 96–100 % (dřív 85–94 %). Podrobnosti v [`docs/test-report.md`](test-report.md).
+- Zbývá: zaverzovat `pytest-cov` a `[tool.coverage]` (zatím jen v pracovním adresáři) a pak přidat práh pokrytí.
